@@ -14,10 +14,16 @@
 include(FetchContent)
 FetchContent_Declare(graphlib
     GIT_REPOSITORY https://github.com/Nosenzor/graphlib.git
-    GIT_TAG v0.7.0)
+    GIT_TAG v1.0.1)
 FetchContent_MakeAvailable(graphlib)
 target_link_libraries(your_app PRIVATE graphlib::graphlib)
 </code></pre>
+<p>graphlib's repository is also a <strong>vcpkg git registry</strong>: point a
+<code>vcpkg-configuration.json</code> at
+<code>https://github.com/Nosenzor/graphlib</code> with baseline
+<code>9e83fd22c020…</code> and list <code>graphlib</code> in your manifest. Or install
+the exported package and use <code>find_package(graphlib 1.0 REQUIRED)</code>. All three
+paths give you the same <code>graphlib::graphlib</code> target.</p>
 
 <h2>A simple example</h2>
 <p>graphlib graphs your data on <code>Figure</code>s, each of which contains one or more

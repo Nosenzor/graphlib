@@ -1,7 +1,7 @@
 {
   "tool_name": "Bash",
-  "tool_input_preview": "{\"command\":\"for p in agg stb dejavu-fonts freetype glfw3; do printf \\\"%-14s \\\" \\\"$p\\\"; gh api repos/microsoft/vcpkg/contents/ports/$p --jq '.[].name' 2>/dev/null | tr '\\\\n' ' ' || echo \\\"ABSENT\\\"; ech...",
-  "error": "Exit code 143\nCommand timed out after 2m 0s\nagg            {\"message\":\"Not Found\",\"documentation_url\":\"https://docs.github.com/rest/repos/contents#get-repository-content\",\"status\":\"404\"}\nstb            FindStb.cmake portfile.cmake usage vcpkg-cmake-wrapper.cmake vcpkg.json \ndejavu-fonts",
-  "timestamp": "2026-07-25T17:41:48.464Z",
+  "tool_input_preview": "{\"command\":\"SP=/private/tmp/claude-501/-Users-romainnosenzo-CLionProjects-graphlib/5e8010c0-5c2e-4442-8540-7ff12b6d2ed7/scratchpad; cd $SP/reg_test && cmake --build build 2>&1 | tail -2 && ./build/smo...",
+  "error": "Exit code 127\n1 error generated.\nninja: build stopped: subcommand failed.\n(eval):1: no such file or directory: ./build/smoke",
+  "timestamp": "2026-07-29T18:45:29.003Z",
   "retry_count": 1
 }

@@ -78,7 +78,7 @@ Or consume from your own CMake project — three ways, all ending in
 # 1. FetchContent
 include(FetchContent)
 FetchContent_Declare(graphlib
-    GIT_REPOSITORY https://github.com/Nosenzor/graphlib.git GIT_TAG v1.0.0)
+    GIT_REPOSITORY https://github.com/Nosenzor/graphlib.git GIT_TAG v1.0.1)
 FetchContent_MakeAvailable(graphlib)
 ```
 
@@ -89,10 +89,27 @@ cmake --install build/release --prefix /your/prefix
 # then in your project: find_package(graphlib 1.0 REQUIRED) with CMAKE_PREFIX_PATH=/your/prefix
 ```
 
-```bash
-# 3. vcpkg (overlay port, in-repo until the registry submission lands)
-vcpkg install graphlib --overlay-ports=path/to/graphlib/ports
+```json
+// 3. vcpkg — this repository is itself a vcpkg git registry. Add to
+//    vcpkg-configuration.json next to your vcpkg.json, then list "graphlib"
+//    in the manifest's "dependencies" and build with the vcpkg toolchain.
+{
+  "registries": [
+    {
+      "kind": "git",
+      "repository": "https://github.com/Nosenzor/graphlib",
+      "baseline": "",
+      "packages": ["graphlib"]
+    }
+  ]
+}
 ```
+
+The port is static-only, builds with an external `stb`, and installs
+`graphlib::graphlib` — the same target as the other two paths. (For a quick local
+try without a manifest: `vcpkg install graphlib --overlay-ports=path/to/graphlib/ports`.)
+Submission to the central vcpkg registry is gated on project maturity and AGG
+devendoring — see [docs/decisions/VCPKG-SUBMISSION-PLAN.md](docs/decisions/VCPKG-SUBMISSION-PLAN.md).
 
 Tests (`ctest --preset dev`) compare against committed matplotlib-oracle fixtures and golden
 SVG baselines. Contributor guide: [AGENTS.md](AGENTS.md). Architecture:
