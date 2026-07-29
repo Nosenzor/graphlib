@@ -1,0 +1,321 @@
+{
+  "version": 1,
+  "jobId": "0c70cc59-cfb5-4a87-945e-65f086f65c0e",
+  "sessionId": "2b39fe85-f9cc-48a5-8ace-353ceff1b64a",
+  "scopeKey": "9fe6c718e78e1bda965c04d858583407fd53c04c0d84fb1ea975950135d521a9",
+  "revision": 41,
+  "createdAt": "2026-07-25T17:23:25.331Z",
+  "updatedAt": "2026-07-25T17:23:26.474Z",
+  "producerGraceExpiresAt": "2026-07-25T17:23:55.332Z",
+  "bestEffortDeadlineAt": "2026-07-25T17:24:46.332Z",
+  "producers": {
+    "core": {
+      "state": "sealed",
+      "intentKey": "a990dd79606bde6257edf320bd6179ab6877d639102d0702748c0fd7e64f5825",
+      "payloadDigest": "a990dd79606bde6257edf320bd6179ab6877d639102d0702748c0fd7e64f5825",
+      "sealedAt": "2026-07-25T17:23:25.370Z",
+      "sealedBy": "foreground"
+    },
+    "wiki": {
+      "state": "no-op",
+      "sealedAt": "2026-07-25T17:23:25.331Z",
+      "sealedBy": "wiki-producer"
+    }
+  },
+  "actions": {
+    "foreground-cleanup": {
+      "class": "required",
+      "phase": "deferred-required",
+      "status": "completed",
+      "attempts": 0,
+      "idempotencyKey": "febf6dba2f2536433960a07f7cedce72e946b43ced0896570df80f017b8914d2",
+      "payload": {
+        "transcriptPath": "/Users/romainnosenzo/.claude/projects/-Users-romainnosenzo-CLionProjects-graphlib/2b39fe85-f9cc-48a5-8ace-353ceff1b64a.jsonl",
+        "cwd": "/Users/romainnosenzo/CLionProjects/graphlib",
+        "reason": "other",
+        "input": {
+          "session_id": "2b39fe85-f9cc-48a5-8ace-353ceff1b64a",
+          "transcript_path": "/Users/romainnosenzo/.claude/projects/-Users-romainnosenzo-CLionProjects-graphlib/2b39fe85-f9cc-48a5-8ace-353ceff1b64a.jsonl",
+          "cwd": "/Users/romainnosenzo/CLionProjects/graphlib",
+          "hook_event_name": "SessionEnd",
+          "reason": "other"
+        },
+        "metrics": {
+          "session_id": "2b39fe85-f9cc-48a5-8ace-353ceff1b64a",
+          "ended_at": "2026-07-25T17:23:25.326Z",
+          "reason": "other",
+          "agents_spawned": 0,
+          "agents_completed": 0,
+          "modes_used": []
+        },
+        "initialTeamNames": [],
+        "openClawEnabled": false,
+        "openClawRouting": {},
+        "foregroundResult": {
+          "removedTransientFiles": 0,
+          "completedAt": "2026-07-25T17:23:25.369Z"
+        }
+      },
+      "budgetMs": 9000,
+      "completedAt": "2026-07-25T17:23:25.370Z",
+      "lastOutcomeCode": "completed"
+    },
+    "wiki-capture": {
+      "class": "required",
+      "phase": "deferred-required",
+      "status": "completed",
+      "attempts": 0,
+      "idempotencyKey": "1719cd1ef5b51e0269b78c4cb8c9308c9c1f7b82fd1c067fc034c060f23863f5",
+      "payload": {},
+      "budgetMs": 9000,
+      "completedAt": "2026-07-25T17:23:25.331Z"
+    },
+    "team-cleanup": {
+      "class": "required",
+      "phase": "deferred-required",
+      "status": "completed",
+      "attempts": 1,
+      "idempotencyKey": "cee6ac31df545408e1e822247ac249b3f8182a98a5fe8e448ae3b251e55bdee1",
+      "payload": {
+        "transcriptPath": "/Users/romainnosenzo/.claude/projects/-Users-romainnosenzo-CLionProjects-graphlib/2b39fe85-f9cc-48a5-8ace-353ceff1b64a.jsonl",
+        "cwd": "/Users/romainnosenzo/CLionProjects/graphlib",
+        "reason": "other",
+        "input": {
+          "session_id": "2b39fe85-f9cc-48a5-8ace-353ceff1b64a",
+          "transcript_path": "/Users/romainnosenzo/.claude/projects/-Users-romainnosenzo-CLionProjects-graphlib/2b39fe85-f9cc-48a5-8ace-353ceff1b64a.jsonl",
+          "cwd": "/Users/romainnosenzo/CLionProjects/graphlib",
+          "hook_event_name": "SessionEnd",
+          "reason": "other"
+        },
+        "metrics": {
+          "session_id": "2b39fe85-f9cc-48a5-8ace-353ceff1b64a",
+          "ended_at": "2026-07-25T17:23:25.326Z",
+          "reason": "other",
+          "agents_spawned": 0,
+          "agents_completed": 0,
+          "modes_used": []
+        },
+        "initialTeamNames": [],
+        "openClawEnabled": false,
+        "openClawRouting": {}
+      },
+      "budgetMs": 9000,
+      "claimedAt": "2026-07-25T17:23:25.545Z",
+      "runner": {
+        "attempt": 1,
+        "runnerNonce": "6fe48ca4-5187-4287-b331-61e3759bf31c",
+        "phase": "terminal",
+        "deadlineAt": "2026-07-25T17:23:35.431Z"
+      },
+      "lastOutcomeCode": "completed",
+      "completedAt": "2026-07-25T17:23:25.697Z"
+    },
+    "python-cleanup": {
+      "class": "required",
+      "phase": "deferred-required",
+      "status": "completed",
+      "attempts": 1,
+      "idempotencyKey": "1f1370c4ac056606059d517e2f106b602d8cbcb04587b3fcc5f3b9f89e649cd0",
+      "payload": {
+        "transcriptPath": "/Users/romainnosenzo/.claude/projects/-Users-romainnosenzo-CLionProjects-graphlib/2b39fe85-f9cc-48a5-8ace-353ceff1b64a.jsonl",
+        "cwd": "/Users/romainnosenzo/CLionProjects/graphlib",
+        "reason": "other",
+        "input": {
+          "session_id": "2b39fe85-f9cc-48a5-8ace-353ceff1b64a",
+          "transcript_path": "/Users/romainnosenzo/.claude/projects/-Users-romainnosenzo-CLionProjects-graphlib/2b39fe85-f9cc-48a5-8ace-353ceff1b64a.jsonl",
+          "cwd": "/Users/romainnosenzo/CLionProjects/graphlib",
+          "hook_event_name": "SessionEnd",
+          "reason": "other"
+        },
+        "metrics": {
+          "session_id": "2b39fe85-f9cc-48a5-8ace-353ceff1b64a",
+          "ended_at": "2026-07-25T17:23:25.326Z",
+          "reason": "other",
+          "agents_spawned": 0,
+          "agents_completed": 0,
+          "modes_used": []
+        },
+        "initialTeamNames": [],
+        "openClawEnabled": false,
+        "openClawRouting": {}
+      },
+      "budgetMs": 9000,
+      "claimedAt": "2026-07-25T17:23:25.714Z",
+      "runner": {
+        "attempt": 1,
+        "runnerNonce": "93163820-6f7c-49c4-8bbb-013e466210e1",
+        "phase": "terminal",
+        "deadlineAt": "2026-07-25T17:23:35.431Z"
+      },
+      "lastOutcomeCode": "completed",
+      "completedAt": "2026-07-25T17:23:25.862Z"
+    },
+    "reply-cleanup": {
+      "class": "required",
+      "phase": "deferred-required",
+      "status": "completed",
+      "attempts": 1,
+      "idempotencyKey": "0b3a8b47c28b26d56aca004d4f572b96c118f16819c0d35162418816f9a5420a",
+      "payload": {
+        "transcriptPath": "/Users/romainnosenzo/.claude/projects/-Users-romainnosenzo-CLionProjects-graphlib/2b39fe85-f9cc-48a5-8ace-353ceff1b64a.jsonl",
+        "cwd": "/Users/romainnosenzo/CLionProjects/graphlib",
+        "reason": "other",
+        "input": {
+          "session_id": "2b39fe85-f9cc-48a5-8ace-353ceff1b64a",
+          "transcript_path": "/Users/romainnosenzo/.claude/projects/-Users-romainnosenzo-CLionProjects-graphlib/2b39fe85-f9cc-48a5-8ace-353ceff1b64a.jsonl",
+          "cwd": "/Users/romainnosenzo/CLionProjects/graphlib",
+          "hook_event_name": "SessionEnd",
+          "reason": "other"
+        },
+        "metrics": {
+          "session_id": "2b39fe85-f9cc-48a5-8ace-353ceff1b64a",
+          "ended_at": "2026-07-25T17:23:25.326Z",
+          "reason": "other",
+          "agents_spawned": 0,
+          "agents_completed": 0,
+          "modes_used": []
+        },
+        "initialTeamNames": [],
+        "openClawEnabled": false,
+        "openClawRouting": {}
+      },
+      "budgetMs": 9000,
+      "claimedAt": "2026-07-25T17:23:25.876Z",
+      "runner": {
+        "attempt": 1,
+        "runnerNonce": "dfe5c45b-39f9-4674-af4a-b98ca54aebcd",
+        "phase": "terminal",
+        "deadlineAt": "2026-07-25T17:23:35.431Z"
+      },
+      "lastOutcomeCode": "completed",
+      "completedAt": "2026-07-25T17:23:26.014Z"
+    },
+    "callback": {
+      "class": "best-effort",
+      "phase": "deferred-best-effort",
+      "status": "completed",
+      "attempts": 1,
+      "idempotencyKey": "d068ede2655bf89e0c0950e087d0603d7dcf45538e94f20a654d08c6f4841895",
+      "payload": {
+        "transcriptPath": "/Users/romainnosenzo/.claude/projects/-Users-romainnosenzo-CLionProjects-graphlib/2b39fe85-f9cc-48a5-8ace-353ceff1b64a.jsonl",
+        "cwd": "/Users/romainnosenzo/CLionProjects/graphlib",
+        "reason": "other",
+        "input": {
+          "session_id": "2b39fe85-f9cc-48a5-8ace-353ceff1b64a",
+          "transcript_path": "/Users/romainnosenzo/.claude/projects/-Users-romainnosenzo-CLionProjects-graphlib/2b39fe85-f9cc-48a5-8ace-353ceff1b64a.jsonl",
+          "cwd": "/Users/romainnosenzo/CLionProjects/graphlib",
+          "hook_event_name": "SessionEnd",
+          "reason": "other"
+        },
+        "metrics": {
+          "session_id": "2b39fe85-f9cc-48a5-8ace-353ceff1b64a",
+          "ended_at": "2026-07-25T17:23:25.326Z",
+          "reason": "other",
+          "agents_spawned": 0,
+          "agents_completed": 0,
+          "modes_used": []
+        },
+        "initialTeamNames": [],
+        "openClawEnabled": false,
+        "openClawRouting": {}
+      },
+      "budgetMs": 2000,
+      "claimedAt": "2026-07-25T17:23:26.028Z",
+      "runner": {
+        "attempt": 1,
+        "runnerNonce": "778601e3-06bb-4612-93c1-096b9f7dca79",
+        "phase": "terminal",
+        "deadlineAt": "2026-07-25T17:23:35.431Z"
+      },
+      "lastOutcomeCode": "completed",
+      "completedAt": "2026-07-25T17:23:26.158Z"
+    },
+    "notification": {
+      "class": "best-effort",
+      "phase": "deferred-best-effort",
+      "status": "completed",
+      "attempts": 1,
+      "idempotencyKey": "89c0438ff63097ce04beb60efb87292ff68a7af350a0ee331f3de9dbf42d62fc",
+      "payload": {
+        "transcriptPath": "/Users/romainnosenzo/.claude/projects/-Users-romainnosenzo-CLionProjects-graphlib/2b39fe85-f9cc-48a5-8ace-353ceff1b64a.jsonl",
+        "cwd": "/Users/romainnosenzo/CLionProjects/graphlib",
+        "reason": "other",
+        "input": {
+          "session_id": "2b39fe85-f9cc-48a5-8ace-353ceff1b64a",
+          "transcript_path": "/Users/romainnosenzo/.claude/projects/-Users-romainnosenzo-CLionProjects-graphlib/2b39fe85-f9cc-48a5-8ace-353ceff1b64a.jsonl",
+          "cwd": "/Users/romainnosenzo/CLionProjects/graphlib",
+          "hook_event_name": "SessionEnd",
+          "reason": "other"
+        },
+        "metrics": {
+          "session_id": "2b39fe85-f9cc-48a5-8ace-353ceff1b64a",
+          "ended_at": "2026-07-25T17:23:25.326Z",
+          "reason": "other",
+          "agents_spawned": 0,
+          "agents_completed": 0,
+          "modes_used": []
+        },
+        "initialTeamNames": [],
+        "openClawEnabled": false,
+        "openClawRouting": {}
+      },
+      "budgetMs": 2000,
+      "claimedAt": "2026-07-25T17:23:26.171Z",
+      "runner": {
+        "attempt": 1,
+        "runnerNonce": "27f5c51c-9f2b-408d-9c30-094374f1eb34",
+        "phase": "terminal",
+        "deadlineAt": "2026-07-25T17:23:35.431Z"
+      },
+      "lastOutcomeCode": "completed",
+      "completedAt": "2026-07-25T17:23:26.302Z"
+    },
+    "openclaw": {
+      "class": "best-effort",
+      "phase": "deferred-best-effort",
+      "status": "completed",
+      "attempts": 1,
+      "idempotencyKey": "31fe8f6e1cf204e27006de511df257326fdd98655122ca437013e8779ffc735b",
+      "payload": {
+        "transcriptPath": "/Users/romainnosenzo/.claude/projects/-Users-romainnosenzo-CLionProjects-graphlib/2b39fe85-f9cc-48a5-8ace-353ceff1b64a.jsonl",
+        "cwd": "/Users/romainnosenzo/CLionProjects/graphlib",
+        "reason": "other",
+        "input": {
+          "session_id": "2b39fe85-f9cc-48a5-8ace-353ceff1b64a",
+          "transcript_path": "/Users/romainnosenzo/.claude/projects/-Users-romainnosenzo-CLionProjects-graphlib/2b39fe85-f9cc-48a5-8ace-353ceff1b64a.jsonl",
+          "cwd": "/Users/romainnosenzo/CLionProjects/graphlib",
+          "hook_event_name": "SessionEnd",
+          "reason": "other"
+        },
+        "metrics": {
+          "session_id": "2b39fe85-f9cc-48a5-8ace-353ceff1b64a",
+          "ended_at": "2026-07-25T17:23:25.326Z",
+          "reason": "other",
+          "agents_spawned": 0,
+          "agents_completed": 0,
+          "modes_used": []
+        },
+        "initialTeamNames": [],
+        "openClawEnabled": false,
+        "openClawRouting": {}
+      },
+      "budgetMs": 2000,
+      "claimedAt": "2026-07-25T17:23:26.314Z",
+      "runner": {
+        "attempt": 1,
+        "runnerNonce": "de2941a9-3afa-4017-abf4-55d4b7ef2488",
+        "phase": "terminal",
+        "deadlineAt": "2026-07-25T17:23:35.431Z"
+      },
+      "lastOutcomeCode": "completed",
+      "completedAt": "2026-07-25T17:23:26.445Z"
+    }
+  },
+  "owner": null,
+  "phase": "complete",
+  "completion": {
+    "completedAt": "2026-07-25T17:23:26.460Z",
+    "terminalDigest": "6e3a44427edb3f161bf2e42562003f3b55c7853b07e31a5d3d456fc43db40005",
+    "terminalRevision": 40
+  }
+}

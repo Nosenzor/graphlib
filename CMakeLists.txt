@@ -12,6 +12,10 @@ option(GRAPHLIB_WERROR "Treat warnings as errors (CI)" OFF)
 option(GRAPHLIB_INTERACTIVE "Build the GLFW window backend (fetches GLFW)" OFF)
 option(GRAPHLIB_BUILD_BENCHMARKS "Build Google Benchmark suite (dev-only)" OFF)
 option(GRAPHLIB_INSTALL "Generate install/export rules" ${PROJECT_IS_TOP_LEVEL})
+# Package managers forbid vendored dependencies (vcpkg maintainer guide). OFF keeps
+# the pinned third_party/stb copy, which is what the golden baselines are generated
+# against; ON resolves stb externally (the vcpkg port sets it).
+option(GRAPHLIB_USE_SYSTEM_STB "Resolve stb headers externally instead of third_party/stb" OFF)
 
 # Project-wide baseline (also applies to FetchContent deps like Catch2, so
 # their ABI matches ours — e.g. string_view stringification).
@@ -126,9 +130,17 @@ target_include_directories(graphlib PUBLIC
 # Vendored headers stay an implementation detail (ground rule: backends never
 # leak); SYSTEM keeps our warning flags away from them.
 target_include_directories(graphlib SYSTEM PRIVATE
-    ${CMAKE_CURRENT_SOURCE_DIR}/third_party/agg/include
-    ${CMAKE_CURRENT_SOURCE_DIR}/third_party/stb
-)
+    ${CMAKE_CURRENT_SOURCE_DIR}/third_party/agg/include)
+if(GRAPHLIB_USE_SYSTEM_STB)
+    # External stb is a rolling snapshot while third_party/stb is pinned, and
+    # stb_truetype glyph outlines drive the golden baselines byte for byte — the
+    # "vcpkg port" CI job runs the image tests in this mode to catch drift.
+    find_path(GRAPHLIB_STB_INCLUDE_DIR "stb_truetype.h" REQUIRED)
+    target_include_directories(graphlib SYSTEM PRIVATE ${GRAPHLIB_STB_INCLUDE_DIR})
+else()
+    target_include_directories(graphlib SYSTEM PRIVATE
+        ${CMAKE_CURRENT_SOURCE_DIR}/third_party/stb)
+endif()
 # Internal headers (src/text/..., src/core/fmt.hpp) — never installed.
 target_include_directories(graphlib PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
 

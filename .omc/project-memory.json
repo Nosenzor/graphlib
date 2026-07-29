@@ -1,0 +1,200 @@
+{
+  "version": "1.0.0",
+  "lastScanned": 1785348108311,
+  "projectRoot": "/Users/romainnosenzo/CLionProjects/graphlib",
+  "techStack": {
+    "languages": [
+      {
+        "name": "C/C++",
+        "version": null,
+        "confidence": "high",
+        "markers": [
+          "CMakeLists.txt"
+        ]
+      }
+    ],
+    "frameworks": [],
+    "packageManager": null,
+    "runtime": null
+  },
+  "build": {
+    "buildCommand": null,
+    "testCommand": null,
+    "lintCommand": null,
+    "devCommand": null,
+    "scripts": {}
+  },
+  "conventions": {
+    "namingStyle": null,
+    "importStyle": null,
+    "testPattern": null,
+    "fileOrganization": null
+  },
+  "structure": {
+    "isMonorepo": false,
+    "workspaces": [],
+    "mainDirectories": [
+      "docs",
+      "examples",
+      "src",
+      "tests"
+    ],
+    "gitBranches": null
+  },
+  "customNotes": [],
+  "directoryMap": {
+    "benchmarks": {
+      "path": "benchmarks",
+      "purpose": null,
+      "fileCount": 4,
+      "lastAccessed": 1785348107996,
+      "keyFiles": [
+        "BASELINES.md",
+        "CMakeLists.txt",
+        "bench_render.cpp",
+        "check_thresholds.py"
+      ]
+    },
+    "build": {
+      "path": "build",
+      "purpose": "Build output",
+      "fileCount": 0,
+      "lastAccessed": 1785348108000,
+      "keyFiles": []
+    },
+    "cmake": {
+      "path": "cmake",
+      "purpose": null,
+      "fileCount": 5,
+      "lastAccessed": 1785348108013,
+      "keyFiles": [
+        "EmbedResource.cmake",
+        "MakeConformance.cmake",
+        "MakeGallery.cmake",
+        "graphlibConfig.cmake.in",
+        "version.hpp.in"
+      ]
+    },
+    "docs": {
+      "path": "docs",
+      "purpose": "Documentation",
+      "fileCount": 3,
+      "lastAccessed": 1785348108028,
+      "keyFiles": [
+        "DESIGN.md",
+        "Doxyfile.in",
+        "PARITY.md"
+      ]
+    },
+    "examples": {
+      "path": "examples",
+      "purpose": "Example code",
+      "fileCount": 22,
+      "lastAccessed": 1785348108038,
+      "keyFiles": [
+        "01_hello_lines.cpp",
+        "02_color_cycle.cpp",
+        "03_fmt_and_markers.cpp",
+        "04_limits_grid.cpp",
+        "05_scatter.cpp"
+      ]
+    },
+    "image_failures": {
+      "path": "image_failures",
+      "purpose": null,
+      "fileCount": 2,
+      "lastAccessed": 1785348108047,
+      "keyFiles": [
+        "transparent_probe.png",
+        "transparent_probe.svg"
+      ]
+    },
+    "include": {
+      "path": "include",
+      "purpose": null,
+      "fileCount": 0,
+      "lastAccessed": 1785348108122,
+      "keyFiles": []
+    },
+    "ports": {
+      "path": "ports",
+      "purpose": null,
+      "fileCount": 0,
+      "lastAccessed": 1785348108210,
+      "keyFiles": []
+    },
+    "src": {
+      "path": "src",
+      "purpose": "Source code",
+      "fileCount": 0,
+      "lastAccessed": 1785348108251,
+      "keyFiles": []
+    },
+    "tests": {
+      "path": "tests",
+      "purpose": "Test files",
+      "fileCount": 1,
+      "lastAccessed": 1785348108267,
+      "keyFiles": [
+        "CMakeLists.txt"
+      ]
+    },
+    "third_party": {
+      "path": "third_party",
+      "purpose": null,
+      "fileCount": 1,
+      "lastAccessed": 1785348108275,
+      "keyFiles": [
+        "README.md"
+      ]
+    },
+    "tools": {
+      "path": "tools",
+      "purpose": null,
+      "fileCount": 2,
+      "lastAccessed": 1785348108302,
+      "keyFiles": [
+        "gen_tables.py",
+        "mpl_twins.py"
+      ]
+    },
+    "tests/fixtures": {
+      "path": "tests/fixtures",
+      "purpose": "Test fixtures",
+      "fileCount": 16,
+      "lastAccessed": 1785348108310,
+      "keyFiles": [
+        "annotate_arrows.json",
+        "autoscale.json",
+        "axis_ticks.json"
+      ]
+    }
+  },
+  "hotPaths": [
+    {
+      "path": "docs/decisions/VCPKG-SUBMISSION-PLAN.md",
+      "accessCount": 1,
+      "lastAccessed": 1785348766880,
+      "type": "file"
+    },
+    {
+      "path": "ports/graphlib/portfile.cmake",
+      "accessCount": 1,
+      "lastAccessed": 1785349123701,
+      "type": "file"
+    },
+    {
+      "path": "ports/graphlib/usage",
+      "accessCount": 1,
+      "lastAccessed": 1785349124854,
+      "type": "file"
+    },
+    {
+      "path": "ports/graphlib/vcpkg.json",
+      "accessCount": 1,
+      "lastAccessed": 1785349145571,
+      "type": "file"
+    }
+  ],
+  "userDirectives": []
+}

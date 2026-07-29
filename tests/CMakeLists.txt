@@ -38,7 +38,7 @@ target_include_directories(graphlib_tests PRIVATE
     ${CMAKE_CURRENT_SOURCE_DIR}
     ${CMAKE_CURRENT_SOURCE_DIR}/../src)
 target_include_directories(graphlib_tests SYSTEM PRIVATE
-    ${CMAKE_CURRENT_SOURCE_DIR}/../third_party/stb)
+    $<IF:$<BOOL:${GRAPHLIB_USE_SYSTEM_STB}>,${GRAPHLIB_STB_INCLUDE_DIR},${CMAKE_CURRENT_SOURCE_DIR}/../third_party/stb>)
 set_source_files_properties(image/stb_image_impl.cpp PROPERTIES
     COMPILE_OPTIONS "$<IF:$<CXX_COMPILER_ID:MSVC>,/w,-w>")
 target_compile_definitions(graphlib_tests PRIVATE

@@ -1,0 +1,7 @@
+{
+  "tool_name": "Bash",
+  "tool_input_preview": "{\"command\":\"for p in agg stb dejavu-fonts freetype glfw3; do printf \\\"%-14s \\\" \\\"$p\\\"; gh api repos/microsoft/vcpkg/contents/ports/$p --jq '.[].name' 2>/dev/null | tr '\\\\n' ' ' || echo \\\"ABSENT\\\"; ech...",
+  "error": "Exit code 143\nCommand timed out after 2m 0s\nagg            {\"message\":\"Not Found\",\"documentation_url\":\"https://docs.github.com/rest/repos/contents#get-repository-content\",\"status\":\"404\"}\nstb            FindStb.cmake portfile.cmake usage vcpkg-cmake-wrapper.cmake vcpkg.json \ndejavu-fonts",
+  "timestamp": "2026-07-25T17:41:48.464Z",
+  "retry_count": 1
+}

@@ -1,14 +1,14 @@
-# graphlib overlay port. Until the port lands in the central vcpkg registry:
-#   vcpkg install graphlib --overlay-ports=path/to/graphlib/ports
-# REF/SHA512 must point at a published tag; regenerate the hash with
-#   curl -L https://github.com/Nosenzor/graphlib/archive/refs/tags/v<X>.tar.gz | shasum -a 512
 vcpkg_from_github(
     OUT_SOURCE_PATH SOURCE_PATH
     REPO Nosenzor/graphlib
-    REF v1.0.0
-    SHA512 3e7b7357d935d1952d25f2c961dd14b67465db1564d0b7e98a1ddf8c1218ae81c2c646157965e39d85961ddda4ded3a7edad7aa82049715925c199fcfe5d73b9
+    REF v1.0.1
+    SHA512 0
     HEAD_REF main
 )
+
+# add_library(graphlib STATIC) is deliberate: the public API passes std::span,
+# std::string and exceptions across the boundary, and no symbols are exported.
+vcpkg_check_linkage(ONLY_STATIC_LIBRARY)
 
 vcpkg_cmake_configure(
     SOURCE_PATH "${SOURCE_PATH}"
@@ -16,6 +16,7 @@ vcpkg_cmake_configure(
         -DGRAPHLIB_BUILD_TESTS=OFF
         -DGRAPHLIB_BUILD_EXAMPLES=OFF
         -DGRAPHLIB_INSTALL=ON
+        -DGRAPHLIB_USE_SYSTEM_STB=ON
 )
 
 vcpkg_cmake_install()
@@ -24,4 +25,13 @@ vcpkg_copy_pdbs()
 
 file(REMOVE_RECURSE "${CURRENT_PACKAGES_DIR}/debug/include"
                     "${CURRENT_PACKAGES_DIR}/debug/share")
-vcpkg_install_copyright(FILE_LIST "${SOURCE_PATH}/LICENSE")
+
+# AGG is compiled into the library and the DejaVu faces are embedded as byte
+# arrays, so both licenses ship with the package.
+vcpkg_install_copyright(
+    COMMENT "graphlib itself is MIT. It compiles in Anti-Grain Geometry 2.4 and embeds the DejaVu fonts; their licenses follow."
+    FILE_LIST
+        "${SOURCE_PATH}/LICENSE"
+        "${SOURCE_PATH}/third_party/agg/copying"
+        "${SOURCE_PATH}/third_party/fonts/LICENSE"
+)
