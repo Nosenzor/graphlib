@@ -5,6 +5,26 @@ versions per [ROADMAP.md](ROADMAP.md). Pre-1.0: breaking changes allowed, always
 
 ## [Unreleased]
 
+## [1.0.1] — 2026-07-26 — packaging
+
+Packaging only: no API change, no rendering change (the golden baselines are untouched).
+
+### Added
+- `GRAPHLIB_USE_SYSTEM_STB` (OFF by default): resolves the stb headers externally instead
+  of from `third_party/stb`, so package managers can devendor them as the vcpkg maintainer
+  guide requires. The default keeps the pinned copy that the golden baselines are generated
+  against; a CI job builds with the option ON against vcpkg's stb and runs the image tests,
+  so any future rasterization drift fails loudly (today both are stb_truetype v1.26 and the
+  goldens are byte-identical either way).
+- vcpkg port is now registry-grade: static-only linkage declared, stb devendored, `usage`
+  file installed, copyright bundling AGG 2.4 and the DejaVu fonts, license expression
+  covering the installed artifact, and a 3-OS CI job that builds the recipe against the
+  checkout under test.
+- graphlib's own repository is a consumable vcpkg **git registry** (`ports/` + `versions/`),
+  see README.
+- Plan and gating analysis for the curated-registry submission:
+  docs/decisions/VCPKG-SUBMISSION-PLAN.md.
+
 ## [1.0.0] — 2026-07-18 — "Parity Core"
 
 CI-verified on all tier-1 targets (macOS arm64, Linux x64/arm64, Windows x64/arm64) +
