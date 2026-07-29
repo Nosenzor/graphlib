@@ -245,6 +245,13 @@ the gallery without reading anything but the README.
 | contour / mathtext are mini-projects | isolated modules; each may slip one milestone without blocking the rest |
 | Scope creep ("can it do violin plots?") | PARITY.md is the gate: not on the list ⇒ icebox row first, discussion second |
 
+## Post-1.0 packaging
+
+**vcpkg curated registry**: plan and gating analysis in
+[docs/decisions/VCPKG-SUBMISSION-PLAN.md](docs/decisions/VCPKG-SUBMISSION-PLAN.md).
+Two gates: project maturity (earliest submission ~mid-January 2027) and devendoring
+stb/AGG. Meanwhile the in-repo overlay port and a custom git registry cover users.
+
 ## Icebox (post-1.0 candidates, in rough order)
 
 polar projection · boxplot/violinplot · quiver/streamplot · hatching · path effects · pick events ·
