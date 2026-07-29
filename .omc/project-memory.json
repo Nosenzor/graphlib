@@ -194,6 +194,12 @@
       "accessCount": 1,
       "lastAccessed": 1785349145571,
       "type": "file"
+    },
+    {
+      "path": "tools/vcpkg_local_port.py",
+      "accessCount": 1,
+      "lastAccessed": 1785349624746,
+      "type": "file"
     }
   ],
   "userDirectives": []

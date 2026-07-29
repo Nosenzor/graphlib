@@ -26,6 +26,9 @@ vcpkg_copy_pdbs()
 file(REMOVE_RECURSE "${CURRENT_PACKAGES_DIR}/debug/include"
                     "${CURRENT_PACKAGES_DIR}/debug/share")
 
+file(INSTALL "${CMAKE_CURRENT_LIST_DIR}/usage"
+     DESTINATION "${CURRENT_PACKAGES_DIR}/share/${PORT}")
+
 # AGG is compiled into the library and the DejaVu faces are embedded as byte
 # arrays, so both licenses ship with the package.
 vcpkg_install_copyright(
