@@ -2,7 +2,7 @@ vcpkg_from_github(
     OUT_SOURCE_PATH SOURCE_PATH
     REPO Nosenzor/graphlib
     REF v1.0.1
-    SHA512 0
+    SHA512 9fccd712245b56ac15808bed1851442add0f6772a139ffb0fb01166a831f78946172e2bae4454a12ff55d8c3511ca55ac8d35af1b57762a4069f72369e0e8bed
     HEAD_REF main
 )
 
