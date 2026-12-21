@@ -25,7 +25,11 @@ Zero mandatory dependencies, byte-deterministic output, five platforms.</p>
 <img src="gallery/mathtext.svg" alt="mathtext"/>
 </div>
 
-<pre><code>#include &lt;graphlib/pyplot.hpp&gt;
+<pre><code>#include &lt;cmath&gt;
+#include &lt;vector&gt;
+
+#include &lt;graphlib/pyplot.hpp&gt;
+#include &lt;graphlib/util.hpp&gt;   // linspace
 namespace plt = graphlib::pyplot;
 
 int main() {

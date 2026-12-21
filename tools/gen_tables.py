@@ -9,6 +9,8 @@ reference matplotlib version (record the version in the .inc header).
 import pathlib
 
 import matplotlib
+
+matplotlib.rcdefaults()  # immune to the user's (or the system's) matplotlibrc
 import matplotlib.colors as mcolors
 from matplotlib.markers import MarkerStyle
 
@@ -62,6 +64,7 @@ def gen_markers() -> None:
     lines = [HEADER, "// clang-format off"]
     lines.append("// Vertices are in marker units: 1 unit == markersize (pt); the marker's")
     lines.append("// base transform is pre-baked. Draw scale = points_to_pixels(markersize).")
+    lines.append("// Then: filled, join style, snap threshold in px (< 0: automatic).")
     lines.append("static const MarkerDef kMarkerDefs[] = {")
     for m in MARKERS:
         ms = MarkerStyle(m)
@@ -73,7 +76,13 @@ def gen_markers() -> None:
         vs = ", ".join(f"{{{x:.10g}, {y:.10g}}}" for x, y in verts)
         cs = ", ".join(str(int(c)) for c in codes)
         filled = "true" if ms.is_filled() else "false"
-        lines.append(f'    {{"{m}", {{{vs}}}, {{{cs}}}, {filled}}},')
+        join = f"JoinStyle::{ms.get_joinstyle()}"
+        assert ms.get_capstyle() == "butt"  # Marker::prepare relies on it
+        snap = ms.get_snap_threshold()
+        snap = ("-1" if snap is None
+                else "std::numeric_limits<double>::infinity()" if snap == float("inf")
+                else f"{snap:g}")
+        lines.append(f'    {{"{m}", {{{vs}}}, {{{cs}}}, {filled}, {join}, {snap}}},')
     lines.append("};")
     lines.append("// clang-format on")
     (OUT / "marker_paths.inc").write_text("\n".join(lines) + "\n")

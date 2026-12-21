@@ -6,6 +6,26 @@ on:
   pull_request:
 
 jobs:
+  format:
+    name: clang-format
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      # Pinned: other clang-format versions may format differently. Same command
+      # locally (add -i instead of --dry-run -Werror to fix).
+      - run: pipx install clang-format==18.1.3 && clang-format --version | grep -F 18.1.3
+      - run: git ls-files -z -- 'include/*.hpp' 'include/*.cpp' 'src/*.hpp' 'src/*.cpp'
+             'tests/*.hpp' 'tests/*.cpp' 'examples/*.hpp' 'examples/*.cpp'
+             'benchmarks/*.hpp' 'benchmarks/*.cpp'
+             | xargs -0 clang-format --dry-run -Werror
+
+  skills:
+    name: Skill copies in sync
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - run: diff -r .claude/skills .agents/skills
+
   test:
     name: ${{ matrix.os }}
     strategy:
@@ -90,7 +110,7 @@ jobs:
              && test -f build/release/docs/site/api/index.html
 
   package:
-    name: install + find_package (${{ matrix.os }})
+    name: install + find_package, FetchContent (${{ matrix.os }})
     strategy:
       fail-fast: false
       matrix:
@@ -119,6 +139,12 @@ jobs:
           cmake -B pkg_build -S tests/package -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_PREFIX_PATH="$PREFIX"
           cmake --build pkg_build
           ./pkg_build/package_smoke
+        shell: bash
+      - name: Build + run the FetchContent consumer
+        run: |
+          cmake -B sub_build -S tests/subproject -G Ninja -DCMAKE_BUILD_TYPE=Release
+          cmake --build sub_build
+          ./sub_build/subproject_smoke
         shell: bash
 
   vcpkg-port:

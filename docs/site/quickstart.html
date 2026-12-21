@@ -21,14 +21,16 @@ target_link_libraries(your_app PRIVATE graphlib::graphlib)
 <p>graphlib's repository is also a <strong>vcpkg git registry</strong>: point a
 <code>vcpkg-configuration.json</code> at
 <code>https://github.com/Nosenzor/graphlib</code> with baseline
-<code>9e83fd22c020…</code> and list <code>graphlib</code> in your manifest. Or install
+<code>9e83fd22c02072ab930b73123a8b5a199f1eea3b</code> and list <code>graphlib</code> in your manifest. Or install
 the exported package and use <code>find_package(graphlib 1.0 REQUIRED)</code>. All three
 paths give you the same <code>graphlib::graphlib</code> target.</p>
 
 <h2>A simple example</h2>
 <p>graphlib graphs your data on <code>Figure</code>s, each of which contains one or more
 <code>Axes</code>. The simplest way to make a figure with axes is the pyplot facade:</p>
-<pre><code>#include &lt;graphlib/pyplot.hpp&gt;
+<pre><code>#include &lt;vector&gt;
+
+#include &lt;graphlib/pyplot.hpp&gt;
 namespace plt = graphlib::pyplot;
 
 int main() {

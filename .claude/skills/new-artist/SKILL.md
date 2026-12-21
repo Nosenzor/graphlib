@@ -8,14 +8,14 @@ description: End-to-end recipe for adding a new plot type or drawable to graphli
 ## 0. Ground truth first
 
 Run the `mpl-parity` skill: signature, defaults, draw semantics, and edge cases (empty input, NaN,
-single point, log-scale interaction). Decide the supported-kwargs subset for this milestone.
+single point, log-scale interaction). Decide the supported-kwargs subset.
 
 ## 1. API sketch — header first
 
 - Options struct in the artist's public header; one field per mpl kwarg; defaults literally from
   rcParams (cite the rc key in a comment, e.g. `double capsize = 0.0;  // errorbar.capsize`).
 - Axes method mirrors mpl and returns references to what it created:
-  `BarContainer& Axes::bar(std::span<const double> x, std::span<const double> height, const BarOpts& = {});`
+  `std::vector<Rectangle*> Axes::bar(std::span<const double> x, std::span<const double> height, const BarOpts& opts = {});`
 
 ## 2. Implementation checklist
 
@@ -35,8 +35,8 @@ single point, log-scale interaction). Decide the supported-kwargs subset for thi
 ## 3. Tests — all three kinds
 
 - Unit: geometry, limits, option/token parsing (+ oracle fixture if numeric — `mpl-parity` §4).
-- Image: one baseline per meaningful visual variant, **both svg and png** (see `image-tests`
-  skill). Include one edge-case render (empty data must produce an empty axes, not a crash).
+- Image: one baseline per meaningful visual variant, SVG unless the feature is about
+  rasterization (see the `image-tests` skill). Include one edge-case render (empty data must produce an empty axes, not a crash).
 - Conformance: if you extended the Renderer interface itself, update the backend conformance
   scene (see `new-backend` skill) — every backend must handle the new primitive.
 
@@ -49,5 +49,5 @@ single point, log-scale interaction). Decide the supported-kwargs subset for thi
 
 ## Definition of done
 
-`ctest --preset dev` green · example output opened and eyeballed · PARITY updated · no TODO
-without a milestone tag (`TODO(v0.4): …`).
+`ctest --preset dev` green · example output opened and eyeballed · PARITY updated · no TODO left
+in the code (deferred work is a ROADMAP.md icebox item).

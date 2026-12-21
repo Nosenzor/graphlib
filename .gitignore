@@ -19,5 +19,13 @@ Thumbs.db
 __pycache__/
 .venv/
 
-# test artifacts
-tests/image/failures/
+# test artifacts (written relative to the working directory of the test binary)
+image_failures/
+
+# output of examples run from the repository root (the gallery is docs/gallery/)
+/*.svg
+/*.png
+/*.pdf
+
+# local agent tooling state
+.omc/

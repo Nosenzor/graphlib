@@ -1,6 +1,7 @@
 # cmake -P script: assemble docs site gallery.html from docs/gallery/*.svg,
-# linking each figure to the example source that produced it. Zero non-CMake
-# dependencies so the docs target works on a clean checkout.
+# linking each figure to the example source that produced it (the one that saves
+# it; a figure without one is an error). Zero non-CMake dependencies so the docs
+# target works on a clean checkout.
 #
 # Expects: -DGALLERY_DIR=... -DEXAMPLES_DIR=... -DOUT_HTML=...
 
@@ -12,14 +13,25 @@ set(cards "")
 foreach(svg IN LISTS svgs)
     get_filename_component(stem "${svg}" NAME_WE)
     get_filename_component(fname "${svg}" NAME)
+    # Literal savefig call to look for. 10_styles_gallery.cpp builds its file
+    # names as "style_" + <sheet> + ".svg".
+    if(stem MATCHES "^style_")
+        set(needle "savefig(\"style_\"")
+    else()
+        set(needle "savefig(\"${stem}.svg\"")
+    endif()
     set(source_link "")
     foreach(ex IN LISTS examples)
-        string(FIND "${ex}" "${stem}" hit)
+        file(READ "${EXAMPLES_DIR}/${ex}" ex_source)
+        string(FIND "${ex_source}" "${needle}" hit)
         if(NOT hit EQUAL -1)
             set(source_link "<a class=\"src\" href=\"https://github.com/Nosenzor/graphlib/blob/main/examples/${ex}\">${ex}</a>")
             break()
         endif()
     endforeach()
+    if(source_link STREQUAL "")
+        message(FATAL_ERROR "gallery: no example in ${EXAMPLES_DIR} saves ${fname}")
+    endif()
     string(REPLACE "_" " " title "${stem}")
     string(APPEND cards "<figure><a href=\"gallery/${fname}\"><img loading=\"lazy\" src=\"gallery/${fname}\" alt=\"${title}\"/></a><figcaption>${title} ${source_link}</figcaption></figure>\n")
 endforeach()

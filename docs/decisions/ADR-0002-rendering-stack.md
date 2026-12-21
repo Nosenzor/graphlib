@@ -4,6 +4,14 @@ Date: 2026-07-12 · Status: **accepted** — re-validated 2026-07-13 at v0.2 kic
 matplotlib's patched AGG (8 TUs from their meson.build) @ matplotlib bde111fb; stb pinned
 31c1ad3; DejaVu Sans/Bold taken from mpl 3.10.8 mpl-data and embedded at build time.
 
+**Amended** (what shipped differs from the table below):
+- Interactive canvas: OpenGL **2.1**, `glDrawPixels` of the AGG framebuffer — a pixel blit does not
+  justify a GL function loader. GL 3.3 core stays an option if presenting ever becomes a bottleneck.
+- Fonts: DejaVu Sans, Bold and **Oblique** (mathtext italics); no Mono.
+- PDF: the complete faces are embedded, no subsetting (PARITY D20).
+- FreeType: iceboxed at v0.7 — it would fork the text stack that the golden tests depend on. There is
+  no build option for it.
+
 ## Decision
 
 | Concern | Choice | Why |

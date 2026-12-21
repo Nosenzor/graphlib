@@ -20,7 +20,8 @@ from pathlib import Path
 
 import matplotlib
 
-matplotlib.use("Agg")
+matplotlib.rcdefaults()  # immune to the user's (or the system's) matplotlibrc
+matplotlib.use("svg")  # measure text with the renderer that draws it (tight_layout)
 
 import matplotlib.dates as mdates
 import matplotlib.pyplot as plt
