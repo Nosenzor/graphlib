@@ -1,13 +1,13 @@
 #pragma once
-// Mirrors matplotlib.legend.Legend — v0.2: line/marker handles, loc strings
+// Mirrors matplotlib.legend.Legend: line/marker/patch handles, loc strings
 // including the 'best' candidate scan (port of Legend._find_best_position).
-// Frame is a plain rectangle (mpl uses a slightly rounded FancyBbox — PARITY D8).
 #include <optional>
 #include <string>
 #include <string_view>
 #include <vector>
 
 #include "graphlib/artist.hpp"
+#include "graphlib/backend/renderer.hpp"
 #include "graphlib/color.hpp"
 #include "graphlib/graphics_context.hpp"
 #include "graphlib/markers.hpp"
@@ -59,6 +59,22 @@ public:
         bool patch_swatch = false; // bar/hist/fill handles: a filled rectangle
         Color patch_facecolor;
         Color patch_edgecolor;
+        double patch_linewidth = 1.0;
+        /// Error bars drawn through the handle (mpl HandlerErrorbar).
+        struct ErrorBars {
+            bool x = false;
+            bool y = false;
+            Color color;
+            double linewidth = 1.5;
+            double capsize = 0.0; // full cap width in points, 0 for none
+            double capwidth = 1.0;
+        };
+        std::optional<ErrorBars> errorbars;
+        /// Marker height above the text baseline, fraction of the handle
+        /// height: 1/2 for lines, 3/8 for scatters (rc legend.scatteryoffsets).
+        double marker_y = 0.5;
+        /// The sample line has butt caps (hlines/vlines handles).
+        bool butt_line = false;
     };
 
     std::vector<Entry> entries;
@@ -74,6 +90,19 @@ public:
     /// Parse a matplotlib location string ("best", "upper right", ...).
     /// Throws graphlib::ValueError on unknown strings.
     [[nodiscard]] static LegendLoc parse_loc(std::string_view loc);
+
+private:
+    friend class Axes; // builds it; tight_layout reserves room for the frame
+
+    // rc values captured by Axes::legend(). Pads in fractions of the font size.
+    double borderpad_ = 0.4;
+    double borderaxespad_ = 0.5;
+    double frame_linewidth_ = 1.0;
+    Color facecolor_{1, 1, 1, 1};
+    Color edgecolor_{0.8, 0.8, 0.8, 1};
+    Color labelcolor_{0, 0, 0, 1};
+
+    [[nodiscard]] Bbox frame_bbox(Size canvas, double ppt) const;
 };
 
 } // namespace graphlib

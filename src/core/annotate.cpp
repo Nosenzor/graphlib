@@ -4,17 +4,20 @@
 // "arc3,rad=0" connector (docs/PARITY.md).
 #include "core/annotate.hpp"
 
+#include <algorithm>
 #include <cmath>
+#include <limits>
 #include <memory>
 #include <string>
 #include <utility>
 
+#include "core/color_mapping.hpp"
 #include "graphlib/axes.hpp"
 #include "graphlib/errors.hpp"
 #include "graphlib/path.hpp"
 #include "graphlib/rc.hpp"
 #include "graphlib/text.hpp"
-#include "text/font_manager.hpp"
+#include "text/text_layout.hpp"
 
 namespace graphlib {
 
@@ -116,142 +119,185 @@ ArrowGeometry build_arrow(Point posA, Point posB, const std::optional<Bbox>& pat
     return out;
 }
 
-} // namespace detail
+namespace {
 
-void Annotation::draw(Renderer& renderer) {
-    if (!visible) {
-        return;
-    }
-    const Size canvas = renderer.canvas_size();
-    const Affine2D to_px = axes->trans_data(canvas);
+// Everything Annotation::draw and annotation_window_extent agree on.
+struct AnnotationLayout {
+    bool shown = false; // mpl _check_xy: data-anchored points must be inside the axes
+    Point text_px;
+    Bbox text_box = Bbox::null();
+    std::optional<Bbox> patch; // the drawn bbox_props rect
+    std::optional<ArrowGeometry> arrow;
+};
+
+AnnotationLayout layout_annotation(const Annotation& ann, Size canvas, double ppt) {
+    AnnotationLayout out;
+    const Axes& axes = *ann.axes;
+    const Bbox axes_box = axes.bbox_pixels(canvas);
     const auto to_display = [&](Point p, CoordSys cs, Point ref) -> Point {
         switch (cs) {
         case CoordSys::data:
-            return to_px.apply(axes->scale_point(p));
+            return axes.trans_data(canvas).apply(axes.scale_point(p));
         case CoordSys::axes_fraction:
-            return {(axes->position.x0() + p.x * (axes->position.x1() - axes->position.x0())) *
-                        canvas.width,
-                    (axes->position.y0() + p.y * (axes->position.y1() - axes->position.y0())) *
-                        canvas.height};
+            return {axes_box.x0() + p.x * axes_box.width(),
+                    axes_box.y0() + p.y * axes_box.height()};
+        case CoordSys::pixels:
+            return p;
         case CoordSys::offset_points:
-        default:
-            return {ref.x + renderer.points_to_pixels(p.x), ref.y + renderer.points_to_pixels(p.y)};
+            break;
         }
+        return {ref.x + p.x * ppt, ref.y + p.y * ppt};
     };
-    const Point xy_px = to_display(xy, xycoords, {});
-    const Point text_px = to_display(xytext, textcoords, xy_px);
-    text.axes = axes;
-    text.coords = CoordSys::pixels;
-    text.position = text_px;
-    text.zorder = zorder;
-    text.alpha = alpha;
-
-    Bbox bbox = Bbox::from_extents(text_px.x, text_px.y, text_px.x, text_px.y);
-    std::optional<Bbox> box_outer; // the drawn text box's rect (arrow clip target)
-    std::optional<Path> box_path;  // painted after the arrow (mpl draw order)
-    if (arrowprops || bbox_props) {
-        // Text window extent — same anchor math as Renderer::draw_text.
-        const auto& fm = detail::FontManager::instance();
-        const double em = renderer.points_to_pixels(text.fontsize);
-        const detail::TextExtent ext = fm.text_extent(text.text, em, text.bold);
-        const double asc = fm.ascent(em, text.bold);
-        const double desc = fm.descent(em, text.bold);
-        double dx = 0.0;
-        if (text.ha == HAlign::center) {
-            dx = -ext.width / 2.0;
-        } else if (text.ha == HAlign::right) {
-            dx = -ext.width;
-        }
-        double dy = 0.0;
-        switch (text.va) {
-        case VAlign::top:
-            dy = -asc;
-            break;
-        case VAlign::center:
-            dy = -(asc - desc) / 2.0;
-            break;
-        case VAlign::bottom:
-            dy = ext.height - asc;
-            break;
-        case VAlign::baseline:
-            dy = 0.0;
-            break;
-        }
-        const double x0 = text_px.x + dx;
-        const double y1 = text_px.y + dy + asc;
-        bbox = Bbox::from_extents(x0, y1 - ext.height, x0 + ext.width, y1);
+    const Point xy_px = to_display(ann.xy, ann.xycoords, {});
+    out.shown = ann.visible && std::isfinite(xy_px.x) && std::isfinite(xy_px.y) &&
+                (ann.xycoords != CoordSys::data || axes_box.contains(xy_px));
+    if (!out.shown) {
+        return out;
     }
+    out.text_px = to_display(ann.xytext, ann.textcoords, xy_px);
 
-    if (bbox_props && !text.text.empty()) {
-        const TextBboxProps& bp = *bbox_props;
-        // BoxStyle.Round/.Square: pad (and corner radius) x fontsize.
-        const double mutation = renderer.points_to_pixels(text.fontsize);
-        const double pad = mutation * bp.pad;
-        const double x0 = bbox.x0() - pad;
-        const double y0 = bbox.y0() - pad;
-        const double x1 = bbox.x1() + pad;
-        const double y1 = bbox.y1() + pad;
-        Path box;
-        if (bp.boxstyle == "round") {
-            const double dr = mutation * bp.rounding_size.value_or(bp.pad);
-            // Quadratic-Bezier corners, exactly BoxStyle.Round's vertex list.
-            box.move_to(x0 + dr, y0);
-            box.line_to(x1 - dr, y0);
-            box.curve3_to({x1, y0}, {x1, y0 + dr});
-            box.line_to(x1, y1 - dr);
-            box.curve3_to({x1, y1}, {x1 - dr, y1});
-            box.line_to(x0 + dr, y1);
-            box.curve3_to({x0, y1}, {x0, y1 - dr});
-            box.line_to(x0, y0 + dr);
-            box.curve3_to({x0, y0}, {x0 + dr, y0});
-            box.close_subpath();
-        } else if (bp.boxstyle == "square") {
-            box.move_to(x0, y0);
-            box.line_to(x1, y0);
-            box.line_to(x1, y1);
-            box.line_to(x0, y1);
-            box.close_subpath();
-        } else {
-            throw ValueError("annotate: unsupported boxstyle '" + bp.boxstyle +
-                             "' (graphlib supports 'round', 'square')");
-        }
-        box_path = std::move(box);
-        box_outer = Bbox::from_extents(x0, y0, x1, y1);
+    const Text& text = ann.text;
+    const double em = text.fontsize * ppt;
+    if (text.text.empty()) {
+        out.text_box =
+            Bbox::from_extents(out.text_px.x, out.text_px.y, out.text_px.x, out.text_px.y);
+    } else {
+        out.text_box = layout_text(text.text, em, text.bold, text.ha, text.va, text.rotation,
+                                   text.rotation_mode)
+                           .bbox_at(out.text_px);
     }
-
-    if (arrowprops) {
-        const ArrowProps& props = *arrowprops;
-        const detail::ArrowStyleSpec style = detail::parse_arrowstyle(props.arrowstyle);
-
+    const auto padded = [&](double pad) {
+        return Bbox::from_extents(out.text_box.x0() - pad, out.text_box.y0() - pad,
+                                  out.text_box.x1() + pad, out.text_box.y1() + pad);
+    };
+    if (ann.bbox_props && !text.text.empty()) {
+        out.patch = padded(em * ann.bbox_props->pad);
+    }
+    if (ann.arrowprops) {
+        const ArrowProps& props = *ann.arrowprops;
         // Tail anchor on the text box (arrowprops relpos, default center),
-        // clipped out of the drawn box (or the 4pt-padded extent, like
-        // update_positions when no bbox patch is set).
-        const Point begin{bbox.x0() + (bbox.x1() - bbox.x0()) * props.relpos.first,
-                          bbox.y0() + (bbox.y1() - bbox.y0()) * props.relpos.second};
-        std::optional<Bbox> patchA;
-        if (box_outer) {
-            patchA = box_outer;
-        } else if (!text.text.empty()) {
-            const double pad = renderer.points_to_pixels(4.0) / 2.0;
-            patchA = Bbox::from_extents(bbox.x0() - pad, bbox.y0() - pad, bbox.x1() + pad,
-                                        bbox.y1() + pad);
+        // clipped out of the drawn box, or the 4pt-padded extent when there is
+        // none (update_positions).
+        const Point begin{out.text_box.x0() + out.text_box.width() * props.relpos.first,
+                          out.text_box.y0() + out.text_box.height() * props.relpos.second};
+        std::optional<Bbox> patchA = out.patch;
+        if (!patchA && !text.text.empty()) {
+            patchA = padded(4.0 * ppt / 2.0);
         }
-        const double ms_px =
-            renderer.points_to_pixels(props.mutation_scale.value_or(text.fontsize));
-        const double lw_pt = props.linewidth.value_or(rc().number("patch.linewidth"));
-        const detail::ArrowGeometry geom =
-            detail::build_arrow(begin, xy_px, patchA, renderer.points_to_pixels(props.shrinkA),
-                                renderer.points_to_pixels(props.shrinkB), style, ms_px,
-                                renderer.points_to_pixels(lw_pt));
+        out.arrow = build_arrow(begin, xy_px, patchA, props.shrinkA * ppt, props.shrinkB * ppt,
+                                parse_arrowstyle(props.arrowstyle),
+                                props.mutation_scale.value_or(text.fontsize) * ppt,
+                                props.linewidth.value_or(ann.patch_defaults.linewidth) * ppt);
+    }
+    return out;
+}
 
-        GraphicsContext gc;
-        gc.color = props.color.empty() ? rc().color("patch.edgecolor") : to_color(props.color);
-        if (alpha) {
-            gc.color.a = *alpha;
+void check_boxstyle(const std::string& boxstyle) {
+    if (boxstyle != "round" && boxstyle != "square") {
+        throw ValueError("annotate: unsupported boxstyle '" + boxstyle +
+                         "' (graphlib supports 'round', 'square')");
+    }
+}
+
+// BoxStyle.Round/.Square outline of the padded text rect.
+Path box_outline(const TextBboxProps& props, const Bbox& rect, double em) {
+    check_boxstyle(props.boxstyle);
+    const bool round = props.boxstyle == "round";
+    return round_box_path(rect, round ? em * props.rounding_size.value_or(props.pad) : 0.0);
+}
+
+// Colors are validated and resolved when the artist is created: a cycle
+// reference ("C0") must not follow a later change of the style.
+void pin_color(std::string& color) {
+    if (color.empty()) {
+        return; // the rc default
+    }
+    const Color rgba = to_color(color);
+    if (color.front() == 'C') {
+        color = "#";
+        for (const double channel : {rgba.r, rgba.g, rgba.b, rgba.a}) {
+            constexpr std::string_view digits = "0123456789abcdef";
+            const auto byte = static_cast<size_t>(std::lround(channel * 255.0));
+            color += digits[byte / 16];
+            color += digits[byte % 16];
         }
-        gc.linewidth = lw_pt;
-        gc.capstyle = CapStyle::projecting; // _Curve strokes with projected caps
-        gc.joinstyle = JoinStyle::miter;
+    }
+}
+
+} // namespace
+
+Path round_box_path(const Bbox& rect, double radius) {
+    const double x0 = rect.x0();
+    const double y0 = rect.y0();
+    const double x1 = rect.x1();
+    const double y1 = rect.y1();
+    const double r = radius;
+    Path box;
+    if (r == 0.0) {
+        box.move_to(x0, y0);
+        box.line_to(x1, y0);
+        box.line_to(x1, y1);
+        box.line_to(x0, y1);
+        box.close_subpath();
+        return box;
+    }
+    // Quadratic-Bezier corners, exactly BoxStyle.Round's vertex list.
+    box.move_to(x0 + r, y0);
+    box.line_to(x1 - r, y0);
+    box.curve3_to({x1, y0}, {x1, y0 + r});
+    box.line_to(x1, y1 - r);
+    box.curve3_to({x1, y1}, {x1 - r, y1});
+    box.line_to(x0 + r, y1);
+    box.curve3_to({x0, y1}, {x0, y1 - r});
+    box.line_to(x0, y0 + r);
+    box.curve3_to({x0, y0}, {x0 + r, y0});
+    box.close_subpath();
+    return box;
+}
+
+Bbox annotation_window_extent(const Annotation& ann, Size canvas, double ppt) {
+    const AnnotationLayout layout = layout_annotation(ann, canvas, ppt);
+    if (!layout.shown) {
+        return Bbox::null();
+    }
+    Bbox out = layout.text_box;
+    if (layout.arrow) {
+        out.update(layout.arrow->tail_begin);
+        out.update(layout.arrow->tail_end);
+        for (const Point& p : layout.arrow->head) {
+            out.update(p);
+        }
+    }
+    return out;
+}
+
+} // namespace detail
+
+Annotation::Annotation()
+    : patch_defaults{.facecolor = rc().color("patch.facecolor"),
+                     .edgecolor = rc().color("patch.edgecolor"),
+                     .linewidth = rc().number("patch.linewidth")} {
+    zorder = 3.0;
+}
+
+void Annotation::draw(Renderer& renderer) {
+    const double ppt = renderer.points_to_pixels(1.0);
+    const detail::AnnotationLayout layout =
+        detail::layout_annotation(*this, renderer.canvas_size(), ppt);
+    if (!layout.shown) {
+        return;
+    }
+
+    // Arrow first, then the text box, then the text (mpl draw order).
+    if (layout.arrow) {
+        const ArrowProps& props = *arrowprops;
+        const detail::ArrowGeometry& geom = *layout.arrow;
+        GraphicsContext gc;
+        // `alpha` is the text's: the arrow and the box have their own colors.
+        gc.color = props.color.empty() ? patch_defaults.edgecolor : to_color(props.color);
+        gc.linewidth = props.linewidth.value_or(patch_defaults.linewidth);
+        gc.capstyle = CapStyle::round; // FancyArrowPatch defaults
+        gc.joinstyle = JoinStyle::round;
 
         renderer.open_group("annotation-arrow");
         Path tail;
@@ -266,29 +312,35 @@ void Annotation::draw(Renderer& renderer) {
             std::optional<Color> face;
             if (geom.head_filled) {
                 head.close_subpath();
-                face = props.color.empty() ? rc().color("patch.facecolor") : to_color(props.color);
-                if (alpha) {
-                    face->a = *alpha;
-                }
+                face = props.color.empty() ? patch_defaults.facecolor : to_color(props.color);
             }
             renderer.draw_path(gc, head, Affine2D{}, face);
         }
         renderer.close_group();
     }
 
-    if (box_path) {
+    if (layout.patch) {
         const TextBboxProps& bp = *bbox_props;
         GraphicsContext box_gc;
-        box_gc.color =
-            bp.edgecolor.empty() ? rc().color("patch.edgecolor") : to_color(bp.edgecolor);
-        box_gc.linewidth = bp.linewidth.value_or(rc().number("patch.linewidth"));
-        Color face = bp.facecolor.empty() ? rc().color("patch.facecolor") : to_color(bp.facecolor);
-        box_gc.color.a *= bp.alpha * alpha.value_or(1.0);
-        face.a *= bp.alpha * alpha.value_or(1.0);
+        box_gc.color = bp.edgecolor.empty() ? patch_defaults.edgecolor : to_color(bp.edgecolor);
+        box_gc.joinstyle = JoinStyle::miter; // Patch default
+        box_gc.linewidth = bp.linewidth.value_or(patch_defaults.linewidth);
+        Color face = bp.facecolor.empty() ? patch_defaults.facecolor : to_color(bp.facecolor);
+        if (bp.alpha != 1.0) { // Patch.set_alpha replaces the alpha of both colors
+            box_gc.color = detail::with_alpha(box_gc.color, bp.alpha);
+            face = detail::with_alpha(face, bp.alpha);
+        }
         renderer.open_group("annotation-bbox");
-        renderer.draw_path(box_gc, *box_path, Affine2D{}, face);
+        renderer.draw_path(box_gc, detail::box_outline(bp, *layout.patch, text.fontsize * ppt),
+                           Affine2D{}, face);
         renderer.close_group();
     }
+
+    text.axes = axes;
+    text.coords = CoordSys::pixels;
+    text.position = layout.text_px;
+    text.zorder = zorder;
+    text.alpha = alpha;
     text.draw(renderer);
 }
 
@@ -319,6 +371,13 @@ Annotation& Axes::annotate(std::string s, Point xy, const AnnotateOpts& opts) {
     ann->bbox_props = opts.bbox;
     if (ann->arrowprops) {
         detail::parse_arrowstyle(ann->arrowprops->arrowstyle); // validate at call site
+        detail::pin_color(ann->arrowprops->color);
+    }
+    if (ann->bbox_props) {
+        detail::check_boxstyle(ann->bbox_props->boxstyle);
+        detail::checked_alpha(ann->bbox_props->alpha);
+        detail::pin_color(ann->bbox_props->facecolor);
+        detail::pin_color(ann->bbox_props->edgecolor);
     }
 
     ann->text.text = std::move(s);

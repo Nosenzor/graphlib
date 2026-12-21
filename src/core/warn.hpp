@@ -1,7 +1,6 @@
 #pragma once
 // Internal user-facing warnings (mirrors matplotlib's UserWarning to stderr).
-// Deliberately minimal: no registry, no filtering — rc-configurable post-1.0
-// if anyone asks.
+// Deliberately minimal: no registry, no filtering.
 #include <cstdio>
 #include <string>
 

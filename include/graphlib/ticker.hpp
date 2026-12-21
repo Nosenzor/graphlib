@@ -55,8 +55,9 @@ private:
 /// Decade ticks for log axes (port of matplotlib LogLocator, base 10).
 class LogLocator final : public Locator {
 public:
-    /// minor_subs: subs='auto' behavior — 2..9 per decade, empty when the
-    /// range spans more than 10 decades (mpl rule).
+    /// minor_subs: subs='auto' behavior — 2..9 per decade; empty when the range
+    /// spans more than 10 decades or the major ticks skip decades; AutoLocator
+    /// ticks when fewer than two of them are in view (mpl rules).
     explicit LogLocator(bool minor_subs = false) : minor_subs_(minor_subs) {}
     [[nodiscard]] std::vector<double> tick_values(double vmin, double vmax) const override;
     [[nodiscard]] std::pair<double, double> nonsingular(double v0, double v1) const override;
@@ -68,10 +69,13 @@ private:
 };
 
 /// Minor ticks between majors (port of matplotlib AutoMinorLocator 'auto':
-/// 5 divisions for 1/2.5/5/10-mantissa major steps, else 4).
+/// 5 divisions for 1/2.5/5/10-mantissa major steps, else 4). Like mpl's
+/// locator, the result includes the major positions; Axis removes them.
 class AutoMinorLocator final : public Locator {
 public:
     explicit AutoMinorLocator(const Locator* major) : major_(major) {}
+    /// Follow another major locator (not owned; Axis::set_major_locator calls it).
+    void set_major(const Locator* major) { major_ = major; }
     [[nodiscard]] std::vector<double> tick_values(double vmin, double vmax) const override;
 
 private:
@@ -128,8 +132,8 @@ private:
     std::vector<std::string> labels_;
 };
 
-/// Decade labels: 10 with a unicode superscript exponent (deviation D10 —
-/// matplotlib uses mathtext, which arrives in v0.6).
+/// Log-axis labels in mathtext: 10^k, and m x 10^k for the ticks between decades
+/// when the view spans at most one decade (port of LogFormatterSciNotation).
 class LogFormatter final : public Formatter {
 public:
     [[nodiscard]] std::vector<std::string>

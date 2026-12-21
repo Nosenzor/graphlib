@@ -89,6 +89,18 @@ double round_to_decimals(double x, int n) {
     return std::nearbyint(x * scale) / scale;
 }
 
+// Python's float floor division: exact (via fmod), where floor(a / b) can round
+// the quotient up to the next integer.
+double floordiv(double a, double b) {
+    const double mod = std::fmod(a, b);
+    double div = (a - mod) / b;
+    if (mod != 0.0 && (b < 0.0) != (mod < 0.0)) {
+        div -= 1.0;
+    }
+    const double floored = std::floor(div);
+    return div - floored > 0.5 ? floored + 1.0 : floored;
+}
+
 // rcParams axes.unicode_minus (default true): U+2212 instead of ASCII hyphen —
 // everywhere, including exponents ("1e−9").
 std::string fix_minus(std::string s) {
@@ -201,13 +213,15 @@ std::vector<double> locs_in_view(std::span<const double> locs, double vmin, doub
     return out;
 }
 
-// "1e6" / "1.5e-3"-style shortest scientific, mpl format_data-ish, for offsets
-// that are exact decades or simple mantissas.
+// Port of ScalarFormatter.format_data (plain text): "1.5e-3", or just the
+// significand when the exponent is zero.
 std::string sci_string(double v) {
     const int oom = static_cast<int>(std::floor(std::log10(std::abs(v))));
-    const double mantissa = v / std::pow(10.0, oom);
-    std::string m = graphlib::detail::fmt_trim(mantissa, 10);
-    std::string out = (m == "1" ? std::string("1") : m) + "e" + std::to_string(oom);
+    const double significand = graphlib::detail::round_to_decimals(v / std::pow(10.0, oom), 10);
+    std::string out = graphlib::detail::fmt_trim(significand, 9); // %1.10g
+    if (oom != 0) {
+        out += "e" + std::to_string(oom);
+    }
     return out;
 }
 } // namespace
@@ -232,7 +246,7 @@ double ScalarFormatter::compute_offset(std::span<const double> locs, double view
         std::swap(abs_min, abs_max);
     }
     const double sign = std::copysign(1.0, lmin);
-    auto floordiv = [](double a, double p) { return std::floor(a / p); };
+    using detail::floordiv;
     // Smallest power of ten where abs_min and abs_max first differ.
     const int oom_max = static_cast<int>(std::ceil(std::log10(abs_max)));
     int oom = oom_max;
@@ -243,8 +257,10 @@ double ScalarFormatter::compute_offset(std::span<const double> locs, double view
         }
     }
     if ((abs_max - abs_min) / std::pow(10.0, oom) <= 1e-2) {
+        // The ticks straddle a multiple of a large power of ten: use the
+        // smallest power where they are no more than 1 apart instead.
         for (int o = oom_max; o > oom_max - 60; --o) {
-            if (floordiv(abs_max - abs_min, std::pow(10.0, o)) != 0.0) {
+            if (floordiv(abs_max, std::pow(10.0, o)) - floordiv(abs_min, std::pow(10.0, o)) > 1.0) {
                 oom = 1 + o;
                 break;
             }
@@ -323,45 +339,81 @@ int ScalarFormatter::decimals_for(std::span<const double> locs, double offset, i
     return sigfigs + 1;
 }
 
+namespace {
+// mpl computes log(v)/log(b), NOT log10(v): the two round differently at exact
+// decade boundaries, which changes every floor/ceil taken of the result.
+double log_base10(double v) {
+    return std::log(v) / std::log(10.0);
+}
+
+// Port of ticker._is_close_to_int (math.isclose, rel_tol=1e-9).
+bool is_close_to_int(double x) {
+    const double n = std::nearbyint(x);
+    return std::abs(x - n) <= 1e-9 * std::max(std::abs(x), std::abs(n));
+}
+
+// Port of ticker._decade_less for x > 0.
+double decade_less(double x) {
+    const double less = std::pow(10.0, std::floor(log_base10(x)));
+    return less == x ? less / 10.0 : less;
+}
+
+// Port of ticker._decade_greater for x > 0.
+double decade_greater(double x) {
+    const double greater = std::pow(10.0, std::ceil(log_base10(x)));
+    return greater == x ? greater * 10.0 : greater;
+}
+} // namespace
+
 // Port of LogLocator.tick_values (base 10; numticks 'auto' -> tick space).
 std::vector<double> LogLocator::tick_values(double vmin, double vmax) const {
-    int numticks = tick_space_ ? std::clamp(*tick_space_, 2, 9) : 9;
-    if (vmin <= 0.0) {
-        vmin = minpos_;
-        if (vmin <= 0.0 || !std::isfinite(vmin)) {
-            throw ValueError("Data has no positive values, and therefore cannot be log-scaled.");
-        }
-    }
+    const int numticks = tick_space_ ? std::clamp(*tick_space_, 2, 9) : 9;
     if (vmax < vmin) {
         std::swap(vmin, vmax);
     }
-    // Faithful port detail: mpl computes log(v)/log(b), NOT log10(v) — the two
-    // round differently at exact decade boundaries, changing floor/ceil below.
-    const double log_vmin = std::log(vmin) / std::log(10.0);
-    const double log_vmax = std::log(vmax) / std::log(10.0);
-    const auto numdec =
-        static_cast<long>(std::floor(log_vmax)) - static_cast<long>(std::ceil(log_vmin));
-
-    std::vector<double> subs{1.0};
-    if (minor_subs_) {
-        if (numdec > 10) {
-            return {}; // mpl: no minor ticks over huge ranges
-        }
-        subs.clear();
-        for (double s = 2.0; s < 10.0; s += 1.0) {
-            subs.push_back(s);
+    if (vmin <= 0.0) {
+        vmin = minpos_;
+        if (vmax < vmin) {
+            std::swap(vmin, vmax);
         }
     }
-    long stride = numdec / numticks + 1;
-    if (stride >= numdec) {
-        stride = std::max<long>(1, numdec - 1);
+    // mpl never gets here with such limits (set_xlim rejects them, autoscale
+    // replaces them); one empty log axes must not make a figure unsavable.
+    if (!(vmin > 0.0) || !std::isfinite(vmin) || !std::isfinite(vmax)) {
+        return {};
+    }
+    const double log_vmin = log_base10(vmin);
+    const double log_vmax = log_base10(vmax);
+    const auto numdec =
+        static_cast<int>(std::floor(log_vmax)) - static_cast<int>(std::ceil(log_vmin));
+    if (minor_subs_ && numdec > 10) {
+        return {}; // subs='auto': no minor ticks over huge ranges
+    }
+    int stride = numdec / numticks + 1;
+    if (stride >= numdec) { // never leave an axis with a single visible decade
+        stride = std::max(1, numdec - 1);
+    }
+    if (minor_subs_ && stride != 1) {
+        return {}; // the majors skip decades: minors would sit between the wrong ones
     }
     std::vector<double> ticks;
-    const auto d0 = static_cast<long>(std::floor(log_vmin)) - stride;
-    const auto d1 = static_cast<long>(std::ceil(log_vmax)) + 2 * stride;
-    for (long d = d0; d < d1; d += stride) {
-        for (const double s : subs) {
-            ticks.push_back(s * std::pow(10.0, static_cast<double>(d)));
+    const int d0 = static_cast<int>(std::floor(log_vmin)) - stride;
+    const int d1 = static_cast<int>(std::ceil(log_vmax)) + 2 * stride;
+    for (int d = d0; d < d1; d += stride) {
+        const double decade = std::pow(10.0, d);
+        if (!minor_subs_) {
+            ticks.push_back(decade);
+            continue;
+        }
+        for (int sub = 2; sub < 10; ++sub) {
+            ticks.push_back(sub * decade);
+        }
+    }
+    if (minor_subs_) {
+        const auto visible = std::count_if(ticks.begin(), ticks.end(),
+                                           [&](double t) { return vmin <= t && t <= vmax; });
+        if (visible <= 1) { // sub-decade view: linear spacing (AutoLocator)
+            return MaxNLocator{}.tick_values(vmin, vmax);
         }
     }
     return ticks;
@@ -382,75 +434,94 @@ std::pair<double, double> LogLocator::nonsingular(double v0, double v1) const {
         v0 = minpos_ > 0.0 && std::isfinite(minpos_) ? minpos_ : v1 / 10.0;
     }
     if (v0 == v1) {
-        return {v0 / 10.0, v1 * 10.0};
+        return {decade_less(v0), decade_greater(v1)};
     }
     return {v0, v1};
 }
 
-namespace {
-std::string superscript(long exponent) {
-    static constexpr const char* digits[10] = {"⁰", "¹", "²", "³", "⁴", "⁵", "⁶", "⁷", "⁸", "⁹"};
-    std::string out;
-    if (exponent < 0) {
-        out += "⁻";
-        exponent = -exponent;
-    }
-    const std::string dec = std::to_string(exponent);
-    for (const char c : dec) {
-        out += digits[c - '0'];
-    }
-    return out;
-}
-} // namespace
+// Port of LogFormatter.set_locs + LogFormatterSciNotation.__call__ (base 10,
+// labelOnlyBase=False, minor_thresholds=(1, 0.4)).
+std::vector<std::string> LogFormatter::format_ticks(std::span<const double> locs, double view_vmin,
+                                                    double view_vmax) const {
+    const auto [lo, hi] = std::minmax(view_vmin, view_vmax);
+    // Decades spanned by the view decide which coefficients carry a label.
+    const double numdec =
+        lo > 0.0 ? log_base10(hi) - log_base10(lo) : std::numeric_limits<double>::infinity();
+    const auto labeled = [numdec](double coeff) {
+        if (coeff == 1.0) {
+            return true;
+        }
+        if (numdec > 1.0) {
+            return false;
+        }
+        // round(geomspace(1, 10, 6)) for up to a decade, everything below 0.4
+        return numdec <= 0.4 || coeff == 2.0 || coeff == 3.0 || coeff == 4.0 || coeff == 6.0 ||
+               coeff == 10.0;
+    };
 
-std::vector<std::string> LogFormatter::format_ticks(std::span<const double> locs, double,
-                                                    double) const {
     std::vector<std::string> out;
     out.reserve(locs.size());
     for (const double v : locs) {
-        if (v <= 0) {
+        if (v == 0.0) {
+            out.emplace_back("$\\mathdefault{0}$");
+            continue;
+        }
+        if (!std::isfinite(v)) {
             out.emplace_back();
             continue;
         }
-        const double lg = std::log10(v);
-        const double rounded = std::nearbyint(lg);
-        if (std::abs(lg - rounded) < 1e-9) { // exact decade: 10^k
-            out.push_back("10" + superscript(static_cast<long>(rounded)));
-        } else {
-            out.emplace_back(); // minor/sub ticks are unlabeled by default (mpl)
+        const double fx = log_base10(std::abs(v));
+        const bool is_decade = is_close_to_int(fx);
+        const double exponent = is_decade ? std::nearbyint(fx) : std::floor(fx);
+        double coeff = std::pow(10.0, fx - exponent);
+        if (!labeled(std::nearbyint(coeff))) {
+            out.emplace_back();
+            continue;
         }
+        std::string s = v < 0.0 ? "$\\mathdefault{-" : "$\\mathdefault{";
+        if (!is_decade) {
+            if (is_close_to_int(coeff)) {
+                coeff = std::nearbyint(coeff);
+            }
+            s += detail::fmt_trim(coeff, 5) + "\\times"; // %g of a value in [1, 10)
+        }
+        s += "10^{" + std::to_string(static_cast<int>(exponent)) + "}}$";
+        out.push_back(std::move(s));
     }
     return out;
 }
 
 // Port of AutoMinorLocator.__call__ (ndivs 'auto').
 std::vector<double> AutoMinorLocator::tick_values(double vmin, double vmax) const {
-    const std::vector<double> majors = major_->tick_values(vmin, vmax);
+    std::vector<double> majors = major_->tick_values(vmin, vmax);
+    std::sort(majors.begin(), majors.end());
+    majors.erase(std::unique(majors.begin(), majors.end()), majors.end());
     if (majors.size() < 2) {
         return {};
     }
     const double majorstep = majors[1] - majors[0];
-    const double mantissa =
-        std::pow(10.0, std::log10(majorstep) - std::floor(std::log10(majorstep)));
-    const bool nice = std::abs(mantissa - 1.0) < 1e-9 || std::abs(mantissa - 2.5) < 1e-9 ||
-                      std::abs(mantissa - 5.0) < 1e-9 || std::abs(mantissa - 10.0) < 1e-9;
-    const int ndivs = nice ? 5 : 4;
+    const double log_step = std::log10(majorstep);
+    const double mantissa = std::pow(10.0, log_step - std::floor(log_step));
+    const auto is_close = [mantissa](double b) { // np.isclose defaults
+        return std::abs(mantissa - b) <= 1e-8 + 1e-5 * b;
+    };
+    const int ndivs = is_close(1.0) || is_close(2.5) || is_close(5.0) || is_close(10.0) ? 5 : 4;
     const double step = majorstep / ndivs;
 
     if (vmax < vmin) {
         std::swap(vmin, vmax);
     }
+    // Rounded, not ceil/floor: (v - t0) / step is inexact, so a tick on the view
+    // edge must stay in for the Axis' tolerant trim to decide.
     const double t0 = majors[0];
+    const double tmin = std::nearbyint((vmin - t0) / step);
+    const double tmax = std::nearbyint((vmax - t0) / step);
+    if (!(tmax - tmin <= 1e6)) { // majors far too close together for this view
+        return {};
+    }
     std::vector<double> out;
-    // Same construction as mpl: integer multiples of `step` from the first
-    // major, keeping only those inside the view and not on a major.
-    const auto i0 = static_cast<long>(std::ceil((vmin - t0) / step));
-    const auto i1 = static_cast<long>(std::floor((vmax - t0) / step));
-    for (long i = i0; i <= i1; ++i) {
-        if ((i % ndivs) == 0) {
-            continue; // that's a major tick
-        }
-        out.push_back(t0 + static_cast<double>(i) * step);
+    for (double i = tmin; i <= tmax; i += 1.0) {
+        out.push_back(i * step + t0);
     }
     return out;
 }

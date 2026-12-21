@@ -12,7 +12,12 @@ GridSpec::GridSpec(int nrows, int ncols)
                             .bottom = rc().number("figure.subplot.bottom"),
                             .top = rc().number("figure.subplot.top"),
                             .wspace = rc().number("figure.subplot.wspace"),
-                            .hspace = rc().number("figure.subplot.hspace")}) {
+                            .hspace = rc().number("figure.subplot.hspace")}) {}
+
+GridSpec::GridSpec(int nrows, int ncols, const GridSpecOpts& opts)
+    : nrows_(nrows), ncols_(ncols),
+      region_(Bbox::from_extents(opts.left, opts.bottom, opts.right, opts.top)),
+      wspace_(opts.wspace), hspace_(opts.hspace) {
     if (nrows < 1 || ncols < 1) {
         throw ValueError("GridSpec: nrows and ncols must be positive");
     }

@@ -8,7 +8,9 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include <cstddef>
 #include <memory>
+#include <numbers>
 #include <optional>
 #include <span>
 #include <string_view>
@@ -41,7 +43,7 @@ struct SpaceCommand {
     double em_fraction;
 };
 // Parser._space_widths.
-constexpr std::array<SpaceCommand, 12> kSpaceCommands = {{{",", 0.16667},
+constexpr std::array<SpaceCommand, 11> kSpaceCommands = {{{",", 0.16667},
                                                           {"thinspace", 0.16667},
                                                           {"/", 0.16667},
                                                           {">", 0.22222},
@@ -51,8 +53,10 @@ constexpr std::array<SpaceCommand, 12> kSpaceCommands = {{{",", 0.16667},
                                                           {"enspace", 0.5},
                                                           {"quad", 1.0},
                                                           {"qquad", 2.0},
-                                                          {"!", -0.16667},
-                                                          {"~", 0.33333}}};
+                                                          {"!", -0.16667}}};
+
+constexpr double kThinSpace = 0.16667; // \,
+constexpr double kTieSpace = 0.33333;  // ~ (no backslash)
 
 // Parser._overunder_symbols / _dropsub_symbols, as codepoints.
 constexpr std::array<char32_t, 12> kOverunder = {0x2211, 0x220F, 0x2210, 0x22C0, 0x22C1, 0x22C2,
@@ -62,6 +66,14 @@ constexpr std::array<char32_t, 7> kDropsub = {0x222B, 0x222C, 0x222D, 0x2A0C,
 
 template <size_t N> bool contains_cp(const std::array<char32_t, N>& arr, char32_t cp) {
     return std::find(arr.begin(), arr.end(), cp) != arr.end();
+}
+
+// mpl draws the large operators from DejaVu Sans Display, whose glyphs are those
+// of DejaVu Sans scaled by sqrt(2).
+bool is_display_operator(char32_t cp) {
+    return (cp >= 0x220F && cp <= 0x2211) || (cp >= 0x222B && cp <= 0x2233) ||
+           (cp >= 0x22C0 && cp <= 0x22C3) || (cp >= 0x2A00 && cp <= 0x2A02) ||
+           (cp >= 0x2A0C && cp <= 0x2A1C);
 }
 
 bool in_sorted(std::span<const char32_t> arr, char32_t cp) {
@@ -79,6 +91,14 @@ char32_t lookup_symbol(std::string_view name) {
     throw ValueError("mathtext: unknown symbol: \\" + std::string(name));
 }
 
+std::string codepoint_name(char32_t cp) { // "U+4E2D"
+    std::string hex;
+    for (auto v = static_cast<unsigned long>(cp); v != 0 || hex.size() < 4; v >>= 4) {
+        hex.insert(hex.begin(), "0123456789ABCDEF"[v & 0xF]);
+    }
+    return "U+" + hex;
+}
+
 // ------------------------------------------------------------------ boxes
 
 constexpr int kNumSizeLevels = 6; // mpl NUM_SIZE_LEVELS
@@ -92,7 +112,7 @@ struct Node {
 
     virtual ~Node() = default;
     // mpl List.shrink scales shift_amount; our shift lives on every node
-    // (the stretched radical is a bare Char, mpl's AutoHeightChar is a List).
+    // (the scaled radical is a bare Char, mpl's AutoHeightChar is a List).
     virtual void shrink() {
         ++size_level;
         if (size_level < kNumSizeLevels) {
@@ -146,10 +166,14 @@ struct Rule final : Node { // filled rectangle (fraction bar, sqrt overline)
         }
     }
     void render(Path& out, double x, double y) const override {
-        out.move_to(x, y - depth);
-        out.line_to(x + width, y - depth);
-        out.line_to(x + width, y + height);
-        out.line_to(x, y + height);
+        // mpl ship() moves below the rule and then fills downwards from there, so
+        // a rule is drawn one thickness lower than it was laid out.
+        const double top = y - depth;
+        const double bottom = top - (height + depth);
+        out.move_to(x, bottom);
+        out.line_to(x + width, bottom);
+        out.line_to(x + width, top);
+        out.line_to(x, top);
         out.close_subpath();
     }
 };
@@ -160,7 +184,7 @@ struct Char final : Node {
     FaceId face;
     bool slanted;
     double advance = 0.0;
-    double y_scale = 1.0; // sqrt radical stretch (AutoHeightChar-lite)
+    double ink_width = 0.0;
 
     Char(char32_t c, double em_px, FaceId f, bool slant)
         : cp(c), em(em_px), face(f), slanted(slant) {
@@ -169,18 +193,18 @@ struct Char final : Node {
     void update_metrics() {
         const auto& fm = FontManager::instance();
         GlyphMetrics m = fm.glyph_metrics(cp, em, face);
-        if (!m.valid && face == FaceId::oblique) {
+        if (!m.valid && face != FaceId::regular) {
             face = FaceId::regular; // math symbols live in the upright face
             m = fm.glyph_metrics(cp, em, face);
         }
         if (!m.valid) {
-            throw ValueError("mathtext: font has no glyph for U+" +
-                             std::to_string(static_cast<unsigned long>(cp)));
+            throw ValueError("mathtext: font has no glyph for " + codepoint_name(cp));
         }
         advance = m.advance;
+        ink_width = m.xmax - m.xmin;
         width = m.advance; // advance-based packing (D19; mpl uses ink width + kern)
-        height = std::max(0.0, m.ymax) * y_scale;
-        depth = std::max(0.0, -m.ymin) * y_scale;
+        height = std::max(0.0, m.ymax);
+        depth = std::max(0.0, -m.ymin);
     }
     void shrink() override {
         Node::shrink();
@@ -190,17 +214,51 @@ struct Char final : Node {
         }
     }
     void render(Path& out, double x, double y) const override {
-        const auto& fm = FontManager::instance();
-        if (y_scale == 1.0) {
-            fm.append_glyph(out, cp, x, y, em, face);
-            return;
-        }
-        Path glyph;
-        fm.append_glyph(glyph, cp, 0.0, 0.0, em, face);
-        Path scaled = glyph.transformed(Affine2D::scaling(1.0, y_scale));
-        out.append(scaled, x, y);
+        FontManager::instance().append_glyph(out, cp, x, y, em, face);
     }
     [[nodiscard]] bool is_char() const override { return true; }
+};
+
+// Taller radicals. mpl takes them from the STIXSize fonts; graphlib keeps their
+// metrics, so the layout is the same, and fits the DejaVu glyph into their box.
+struct Radical final : Node {
+    struct Metrics { // em fractions, STIXSize{One,Two,Three}Sym U+221A
+        double height;
+        double depth;
+        double advance;
+        double ink_x;
+        double ink_width;
+    };
+    static constexpr std::array<Metrics, 3> kSizes = {{{1.552, 0.295, 1.057, 0.112, 0.977},
+                                                       {2.056, 0.404, 1.124, 0.110, 1.047},
+                                                       {2.565, 0.510, 1.076, 0.112, 0.998}}};
+    Metrics m;
+    double em;
+
+    Radical(const Metrics& metrics, double em_px) : m(metrics), em(em_px) { update_metrics(); }
+    void update_metrics() {
+        width = m.advance * em;
+        height = m.height * em;
+        depth = m.depth * em;
+    }
+    void shrink() override {
+        Node::shrink();
+        if (size_level < kNumSizeLevels) {
+            em *= kShrinkFactor;
+            update_metrics();
+        }
+    }
+    void render(Path& out, double x, double y) const override {
+        Path glyph;
+        FontManager::instance().append_glyph(glyph, 0x221A, 0.0, 0.0, em, FaceId::regular);
+        const Bbox ink = glyph.get_extents();
+        const double sx = m.ink_width * em / ink.width();
+        const double sy = (m.height + m.depth) * em / ink.height();
+        const Affine2D fit = Affine2D::translation(-ink.x0(), -ink.y0())
+                                 .then(Affine2D::scaling(sx, sy))
+                                 .then(Affine2D::translation(m.ink_x * em, -m.depth * em));
+        out.append(glyph.transformed(fit), x, y);
+    }
 };
 
 struct List : Node {
@@ -326,11 +384,13 @@ struct Atom {
     NodeP node;
     char32_t cp = 0; // nonzero when the atom is (or wraps) a single symbol
     bool slanted = false;
+    bool overunder = false; // scripts stack above/below (\\sum, \\lim, ...)
 };
 
 class MathParser {
 public:
-    MathParser(std::u32string_view src, double em) : src_(src), em_(em) {}
+    MathParser(std::u32string_view src, double em, FaceId default_face)
+        : src_(src), em_(em), default_face_(default_face) {}
 
     NodeP parse() {
         std::vector<NodeP> nodes = parse_list(/*inside_group=*/false);
@@ -341,7 +401,14 @@ private:
     std::u32string_view src_;
     size_t pos_ = 0;
     double em_;
-    int script_depth_ = 0; // inside sub/superscript: no operator spacing
+    FaceId default_face_; // face of the surrounding text (mpl font 'default')
+    // ParserState.font inside a \mathXX{...} group: every symbol uses this face.
+    // Unset is mpl's 'it': only letters are slanted, digits and signs upright.
+    std::optional<FaceId> forced_face_;
+    // Parser._in_subscript_or_superscript: a function name (\sin) is waiting
+    // for its script; operators inside that script are not spaced, and a thin
+    // space follows it.
+    bool function_script_ = false;
     char32_t prev_symbol_ = 0;
 
     [[nodiscard]] bool eof() const { return pos_ >= src_.size(); }
@@ -360,6 +427,9 @@ private:
 
     std::vector<NodeP> parse_list(bool inside_group) {
         std::vector<NodeP> nodes;
+        if (inside_group) {
+            prev_symbol_ = U'{';
+        }
         for (;;) {
             skip_spaces();
             if (eof()) {
@@ -373,6 +443,7 @@ private:
                     throw ValueError("mathtext: unexpected '}'");
                 }
                 ++pos_;
+                prev_symbol_ = U'}';
                 break;
             }
             nodes.push_back(parse_item());
@@ -381,7 +452,11 @@ private:
     }
 
     NodeP parse_item() {
-        Atom atom = parse_atom();
+        skip_spaces();
+        // A script without a nucleus (m$^2$) hangs on an empty one.
+        const bool bare_script = peek() == U'^' || peek() == U'_';
+        Atom atom =
+            bare_script ? Atom{std::make_unique<Hlist>(std::vector<NodeP>{})} : parse_atom();
         // Attach scripts/primes: nucleus (_ sub)? (^ sup)? '*
         NodeP sub;
         NodeP sup;
@@ -399,9 +474,8 @@ private:
             }
             ++pos_;
             skip_spaces();
-            ++script_depth_;
+            prev_symbol_ = c;
             Atom arg = parse_atom();
-            --script_depth_;
             if (c == U'_') {
                 if (sub) {
                     throw ValueError("mathtext: double subscript");
@@ -434,6 +508,15 @@ private:
         if (c == U'\\') {
             return parse_command();
         }
+        if (c == U'~') {
+            ++pos_;
+            prev_symbol_ = c;
+            return {std::make_unique<Kern>(kTieSpace * em_advance()), 0, false};
+        }
+        if (c == U'}' || c == U'^' || c == U'_') { // where an argument is required
+            throw ValueError(std::string("mathtext: expected an argument before '") +
+                             static_cast<char>(c) + "'");
+        }
         ++pos_;
         return make_symbol(c == U'-' ? char32_t{0x2212} : c); // unary/binary minus sign
     }
@@ -454,6 +537,7 @@ private:
 
         for (const SpaceCommand& sc : kSpaceCommands) {
             if (sc.name == name) {
+                prev_symbol_ = static_cast<char32_t>(name.back());
                 return {std::make_unique<Kern>(sc.em_fraction * em_advance()), 0, false};
             }
         }
@@ -475,22 +559,40 @@ private:
                 chars.push_back(
                     std::make_unique<Char>(static_cast<char32_t>(c), em_, FaceId::regular, false));
             }
-            return {std::make_unique<Hlist>(std::move(chars)), 0, false};
+            prev_symbol_ = static_cast<char32_t>(name.back());
+            static constexpr std::array<std::string_view, 6> kOverunderFunctions = {
+                "lim", "liminf", "limsup", "sup", "max", "min"};
+            const bool overunder = std::find(kOverunderFunctions.begin(), kOverunderFunctions.end(),
+                                             name) != kOverunderFunctions.end();
+            skip_spaces();
+            function_script_ = peek() == U'_' || peek() == U'^';
+            static constexpr std::u32string_view kDelims = U"([<)]>|/.";
+            if (!function_script_ && !overunder && kDelims.find(peek()) == kDelims.npos) {
+                chars.push_back(std::make_unique<Kern>(kThinSpace * em_advance()));
+            }
+            return {std::make_unique<Hlist>(std::move(chars)), 0, false, overunder};
         }
-        if (name == "mathrm" || name == "mathbf" || name == "mathit") {
-            const FaceId face = name == "mathbf"   ? FaceId::bold
-                                : name == "mathit" ? FaceId::oblique
-                                                   : FaceId::regular;
-            return parse_styled_group(face, /*slanted=*/name == "mathit");
+        if (name == "mathrm") {
+            return parse_styled_group(FaceId::regular);
+        }
+        if (name == "mathbf") {
+            return parse_styled_group(FaceId::bold);
+        }
+        if (name == "mathit") {
+            return parse_styled_group(std::nullopt);
+        }
+        if (name == "mathdefault") { // tick labels: the font of the text around it
+            return parse_styled_group(default_face_);
         }
         // Everything else must be a plain symbol; anything structural that we
         // do not typeset is named explicitly for the user (accents would
         // otherwise draw their combining glyph beside the nucleus).
-        static constexpr std::array<std::string_view, 22> kUnsupported = {
-            "left",         "right",     "begin",    "end",      "over",  "text",
-            "operatorname", "hat",       "bar",      "dot",      "ddot",  "vec",
-            "tilde",        "breve",     "acute",    "grave",    "check", "mathring",
-            "widehat",      "widetilde", "overline", "underline"};
+        static constexpr std::array<std::string_view, 28> kUnsupported = {
+            "left",         "right",     "begin",    "end",       "over",  "text",
+            "operatorname", "hat",       "bar",      "dot",       "ddot",  "vec",
+            "tilde",        "breve",     "acute",    "grave",     "check", "mathring",
+            "widehat",      "widetilde", "overline", "underline", "~",     "^",
+            "\"",           "'",         "`",        "."}; // the last six: one-letter accents
         if (std::find(kUnsupported.begin(), kUnsupported.end(), name) != kUnsupported.end()) {
             throw ValueError("mathtext: \\" + name + " is not supported by graphlib yet");
         }
@@ -565,18 +667,24 @@ private:
         NodeP body = std::move(body_atom.node);
         const double thickness = rule_thickness();
 
-        // Stretch the radical glyph to span the body (AutoHeightChar-lite).
-        const double target_height = body->height - body->shift + thickness * 5.0;
+        // AutoHeightChar: the first radical tall enough for the body. The text
+        // size one is used as is, the taller ones are scaled to fit exactly.
         const double target_depth = body->depth + body->shift;
-        auto radical = std::make_unique<Char>(0x221A, em_, FaceId::regular, false);
-        const double glyph_span = radical->height + radical->depth;
-        if (glyph_span > 0.0) {
-            radical->y_scale = (target_height + target_depth) / glyph_span;
-            radical->update_metrics();
+        const double target = body->height - body->shift + thickness * 5.0 + target_depth;
+        const double x_height =
+            FontManager::instance().glyph_metrics(U'x', em_, FaceId::oblique).ymax;
+        const double enough = target - 0.2 * x_height;
+        NodeP radical = std::make_unique<Char>(0x221A, em_, FaceId::regular, false);
+        if (radical->height + radical->depth < enough) {
+            const auto total = [&](const Radical::Metrics& m) { return m.height + m.depth; };
+            auto size = std::find_if(Radical::kSizes.begin(), Radical::kSizes.end(),
+                                     [&](const auto& m) { return total(m) * em_ >= enough; });
+            if (size == Radical::kSizes.end()) {
+                --size;
+            }
+            radical = std::make_unique<Radical>(*size, target / total(*size));
+            radical->shift = target_depth - radical->depth;
         }
-        // AutoHeightChar: shift so the stretched glyph's depth matches the
-        // body's; the effective height above baseline is what the rule meets.
-        radical->shift = target_depth - radical->depth;
         const double check_width = radical->width;
         const double height = radical->height - radical->shift;
 
@@ -607,24 +715,16 @@ private:
         return {std::make_unique<Hlist>(std::move(row), /*do_kern=*/false), 0, false};
     }
 
-    Atom parse_styled_group(FaceId face, bool slanted) {
+    /// \mathXX{...}: a group whose symbols use `face` (see forced_face_).
+    Atom parse_styled_group(std::optional<FaceId> face) {
         skip_spaces();
         if (peek() != U'{') {
             throw ValueError("mathtext: \\mathrm-style commands need a {...} argument");
         }
         ++pos_;
-        std::vector<NodeP> nodes;
-        while (!eof() && peek() != U'}') {
-            const char32_t c = next();
-            if (c == U' ') {
-                continue;
-            }
-            nodes.push_back(std::make_unique<Char>(c, em_, face, slanted));
-        }
-        if (eof()) {
-            throw ValueError("mathtext: expected '}'");
-        }
-        ++pos_;
+        const std::optional<FaceId> outer = std::exchange(forced_face_, face);
+        std::vector<NodeP> nodes = parse_list(/*inside_group=*/true); // a throw ends the parse
+        forced_face_ = outer;
         return {std::make_unique<Hlist>(std::move(nodes)), 0, false};
     }
 
@@ -635,23 +735,45 @@ private:
 
     Atom make_symbol(char32_t cp, bool force_upright = false) {
         // mathtext.default='it': latin letters and lowercase greek are slanted.
-        const bool slanted = !force_upright && (is_alpha(cp) || is_greek_lower(cp));
-        const FaceId face = slanted ? FaceId::oblique : FaceId::regular;
-        auto ch = std::make_unique<Char>(cp, em_, face, slanted);
+        const bool italic = !forced_face_ && !force_upright && (is_alpha(cp) || is_greek_lower(cp));
+        const FaceId face = forced_face_ ? *forced_face_
+                            : italic     ? FaceId::oblique
+                                         : FaceId::regular;
+        // UnicodeFonts._slanted_symbols: \int and \oint, whose scripts follow the slope.
+        const bool slanted = italic || cp == 0x222B || cp == 0x222E;
+        const double em = is_display_operator(cp) ? em_ * std::numbers::sqrt2 : em_;
+        auto ch = std::make_unique<Char>(cp, em, face, slanted);
 
         const char32_t prev = prev_symbol_;
         prev_symbol_ = cp;
-        // Parser.symbol: binary/relation symbols get 0.2em on both sides,
-        // except in scripts or when a binary operator starts an expression.
+        // Parser.symbol: binary/relation symbols get 0.2em on both sides, except
+        // when a binary operator is really a sign.
         if (in_sorted(kSpacedCodepoints, cp)) {
             const bool binary = in_sorted(kBinaryCodepoints, cp);
             const bool suppress =
-                script_depth_ > 0 ||
+                function_script_ ||
                 (binary && (prev == 0 || prev == U'{' || prev == U'(' || prev == U'[' ||
                             in_sorted(kRelationCodepoints, prev)));
             if (!suppress) {
                 std::vector<NodeP> spaced;
                 spaced.push_back(std::make_unique<Kern>(0.2 * em_advance()));
+                spaced.push_back(std::move(ch));
+                spaced.push_back(std::make_unique<Kern>(0.2 * em_advance()));
+                return {std::make_unique<Hlist>(std::move(spaced)), cp, slanted};
+            }
+        }
+        // Punctuation gets 0.2em after it, except a decimal point or "{,}".
+        if (cp == U',' || cp == U';' || cp == U'.' || cp == U'!') {
+            size_t at = pos_;
+            while (at < src_.size() && src_[at] == U' ') {
+                ++at;
+            }
+            const char32_t following = at < src_.size() ? src_[at] : 0;
+            const auto is_digit = [](char32_t c) { return c >= U'0' && c <= U'9'; };
+            const bool tight = (cp == U',' && prev == U'{' && following == U'}') ||
+                               (cp == U'.' && is_digit(prev) && is_digit(following));
+            if (!tight) {
+                std::vector<NodeP> spaced;
                 spaced.push_back(std::move(ch));
                 spaced.push_back(std::make_unique<Kern>(0.2 * em_advance()));
                 return {std::make_unique<Hlist>(std::move(spaced)), cp, slanted};
@@ -689,8 +811,14 @@ private:
         NodeP nucleus = std::move(nucleus_atom.node);
         const char32_t ncp = nucleus_atom.cp;
 
-        if (ncp != 0 && contains_cp(kOverunder, ncp)) { // \sum-style limits
+        const bool function_nucleus = function_script_;
+        function_script_ = false;
+
+        if (nucleus_atom.overunder || (ncp != 0 && contains_cp(kOverunder, ncp))) {
             const double vgap = thickness * 3.0;
+            if (auto* op = dynamic_cast<Char*>(nucleus.get())) {
+                op->width = op->ink_width; // HCentered does no kerning pass
+            }
             double target = nucleus->width;
             if (sup) {
                 sup->shrink();
@@ -795,19 +923,25 @@ private:
         std::vector<NodeP> row;
         row.push_back(std::move(nucleus));
         row.push_back(std::move(x));
+        if (function_nucleus) {
+            row.push_back(std::make_unique<Kern>(kThinSpace * em_advance()));
+        }
         return std::make_unique<Hlist>(std::move(row), /*do_kern=*/false);
     }
 };
 
 } // namespace
 
+// Port of cbook.is_math_text: a string is mathtext iff its number of unescaped
+// dollar signs is even and nonzero; any other '$' is literal.
 bool contains_math(std::string_view utf8) {
+    std::ptrdiff_t dollars = 0;
     for (size_t i = 0; i < utf8.size(); ++i) {
-        if (utf8[i] == '$' && (i == 0 || utf8[i - 1] != '\\')) {
-            return true;
+        if (utf8[i] == '$') {
+            dollars += i > 0 && utf8[i - 1] == '\\' ? 0 : 1;
         }
     }
-    return false;
+    return dollars > 0 && dollars % 2 == 0;
 }
 
 std::vector<TextRun> split_math_runs(std::string_view line) {
@@ -816,7 +950,10 @@ std::vector<TextRun> split_math_runs(std::string_view line) {
     bool math = false;
     for (size_t i = 0; i < line.size(); ++i) {
         const char c = line[i];
-        if (c == '\\' && i + 1 < line.size() && line[i + 1] == '$' && !math) {
+        if (c == '\\' && i + 1 < line.size() && line[i + 1] == '$') {
+            if (math) {
+                current.push_back('\\'); // the math parser reads \$ itself
+            }
             current.push_back('$');
             ++i;
             continue;
@@ -840,10 +977,29 @@ std::vector<TextRun> split_math_runs(std::string_view line) {
     return runs;
 }
 
-MathBox layout_math(std::string_view inner, double em_px) {
+std::string unescape_dollars(std::string_view text) {
+    std::string out;
+    out.reserve(text.size());
+    for (size_t i = 0; i < text.size(); ++i) {
+        if (text[i] == '\\' && i + 1 < text.size() && text[i + 1] == '$') {
+            continue;
+        }
+        out.push_back(text[i]);
+    }
+    return out;
+}
+
+std::vector<TextRun> split_runs(std::string_view line) {
+    if (contains_math(line)) {
+        return split_math_runs(line);
+    }
+    return {{unescape_dollars(line), false}};
+}
+
+MathBox layout_math(std::string_view inner, double em_px, bool bold) {
     const std::vector<char32_t> cps32 = decode_utf8(inner);
     const std::u32string src(cps32.begin(), cps32.end());
-    MathParser parser(src, em_px);
+    MathParser parser(src, em_px, bold ? FaceId::bold : FaceId::regular);
     const NodeP root = parser.parse();
 
     MathBox box;

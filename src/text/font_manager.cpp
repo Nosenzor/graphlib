@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cstddef>
+#include <limits>
 
 #include <stb_truetype.h>
 
@@ -19,7 +20,6 @@ extern const std::size_t graphlib_font_dejavu_sans_oblique_size;
 namespace graphlib::detail {
 
 namespace {
-constexpr double kLineSpacing = 1.2; // mpl multi-line spacing, x font size
 constexpr char32_t kReplacement = 0xFFFD;
 } // namespace
 
@@ -57,9 +57,6 @@ std::vector<char32_t> decode_utf8(std::string_view s) {
 
 struct FontManager::Face {
     stbtt_fontinfo info{};
-    int ascent_units = 0;
-    int descent_units = 0; // negative in font units, stored as-is
-    int line_gap_units = 0;
 
     [[nodiscard]] double scale(double em_px) const {
         return stbtt_ScaleForMappingEmToPixels(&info, static_cast<float>(em_px));
@@ -73,7 +70,6 @@ FontManager::FontManager() {
         if (stbtt_InitFont(&f.info, data, offset) == 0) {
             throw Error("FontManager: failed to parse embedded DejaVu font");
         }
-        stbtt_GetFontVMetrics(&f.info, &f.ascent_units, &f.descent_units, &f.line_gap_units);
         faces_.push_back(f);
     };
     load(graphlib_font_dejavu_sans);
@@ -84,10 +80,6 @@ FontManager::FontManager() {
 const FontManager& FontManager::instance() {
     static const FontManager fm;
     return fm;
-}
-
-const FontManager::Face& FontManager::face(bool bold) const {
-    return faces_[bold ? 1 : 0];
 }
 
 const FontManager::Face& FontManager::face_by_id(FaceId id) const {
@@ -154,117 +146,62 @@ void FontManager::append_glyph(Path& out, char32_t cp, double x, double y, doubl
     out.close_subpath();
 }
 
-double FontManager::ascent(double em_px, bool bold) const {
-    const Face& f = face(bold);
-    return f.ascent_units * f.scale(em_px);
-}
+LineMetrics FontManager::line_metrics(std::string_view utf8, double em_px, bool bold) const {
+    const FaceId fid = bold ? FaceId::bold : FaceId::regular;
+    double width = 0.0;
+    double ymin = std::numeric_limits<double>::infinity();
+    double ymax = -std::numeric_limits<double>::infinity();
 
-double FontManager::descent(double em_px, bool bold) const {
-    const Face& f = face(bold);
-    return -f.descent_units * f.scale(em_px); // positive px below baseline
-}
-
-TextExtent FontManager::text_extent(std::string_view utf8, double em_px, bool bold) const {
-    const Face& f = face(bold);
-    const double sc = f.scale(em_px);
-
-    double max_width = 0.0;
-    size_t n_lines = 1;
-    double extra_top = 0.0;    // math boxes taller than the font box (first line)
-    double extra_bottom = 0.0; // deeper than the font descent (last line)
-    const double font_asc = f.ascent_units * sc;
-    const double font_desc = -f.descent_units * sc;
-
-    size_t line_start = 0;
-    for (size_t pos = 0; pos <= utf8.size(); ++pos) {
-        if (pos != utf8.size() && utf8[pos] != '\n') {
-            continue;
-        }
-        const std::string_view line = utf8.substr(line_start, pos - line_start);
-        const bool first_line = line_start == 0;
-        const bool last_line = pos == utf8.size();
-        double width = 0.0;
-        if (contains_math(line)) {
-            for (const TextRun& run : split_math_runs(line)) {
-                if (run.math) {
-                    const MathBox box = layout_math(run.text, em_px);
-                    width += box.width;
-                    if (first_line) {
-                        extra_top = std::max(extra_top, box.height - font_asc);
-                    }
-                    if (last_line) {
-                        extra_bottom = std::max(extra_bottom, box.depth - font_desc);
-                    }
-                } else {
-                    width += text_extent(run.text, em_px, bold).width;
-                }
+    const auto measure_plain = [&](std::string_view run) {
+        const auto cps = decode_utf8(run);
+        for (size_t i = 0; i < cps.size(); ++i) {
+            const GlyphMetrics g = glyph_metrics(cps[i], em_px, fid);
+            width += g.advance;
+            if (i + 1 < cps.size()) {
+                width += kern(cps[i], cps[i + 1], em_px, fid);
             }
+            // Blank glyphs (space) have a [0, 0] box and pull in the baseline.
+            ymin = std::min(ymin, g.ymin);
+            ymax = std::max(ymax, g.ymax);
+        }
+    };
+    for (const TextRun& run : split_runs(utf8)) {
+        if (run.math) {
+            const MathBox box = layout_math(run.text, em_px, bold);
+            width += box.width;
+            ymin = std::min(ymin, -box.depth);
+            ymax = std::max(ymax, box.height);
         } else {
-            const auto cps = decode_utf8(line);
-            for (size_t i = 0; i < cps.size(); ++i) {
-                int adv = 0;
-                int lsb = 0;
-                stbtt_GetCodepointHMetrics(&f.info, static_cast<int>(cps[i]), &adv, &lsb);
-                width += adv * sc;
-                if (i + 1 < cps.size()) {
-                    width += stbtt_GetCodepointKernAdvance(&f.info, static_cast<int>(cps[i]),
-                                                           static_cast<int>(cps[i + 1])) *
-                             sc;
-                }
-            }
-        }
-        max_width = std::max(max_width, width);
-        if (pos != utf8.size()) {
-            ++n_lines;
-            line_start = pos + 1;
+            measure_plain(run.text);
         }
     }
-
-    TextExtent ext;
-    ext.width = max_width;
-    ext.descent = font_desc + std::max(0.0, extra_bottom);
-    ext.height = font_asc + std::max(0.0, extra_top) + ext.descent +
-                 static_cast<double>(n_lines - 1) * kLineSpacing * em_px;
-    return ext;
+    if (ymin > ymax) {
+        return {};
+    }
+    return {width, ymax - ymin, -ymin};
 }
 
 Path FontManager::text_path(std::string_view utf8, double em_px, bool bold) const {
     Path out;
-    double pen_y = 0.0; // first baseline; subsequent lines go down (y-up: negative)
-    size_t line_start = 0;
-    for (size_t pos = 0; pos <= utf8.size(); ++pos) {
-        if (pos != utf8.size() && utf8[pos] != '\n') {
-            continue;
+    double pen_x = 0.0;
+    const FaceId fid = bold ? FaceId::bold : FaceId::regular;
+    const auto emit_plain = [&](std::string_view run) {
+        const auto cps = decode_utf8(run);
+        for (size_t i = 0; i < cps.size(); ++i) {
+            append_glyph(out, cps[i], pen_x, 0.0, em_px, fid);
+            pen_x += glyph_metrics(cps[i], em_px, fid).advance;
+            if (i + 1 < cps.size()) {
+                pen_x += kern(cps[i], cps[i + 1], em_px, fid);
+            }
         }
-        const std::string_view line = utf8.substr(line_start, pos - line_start);
-        double pen_x = 0.0;
-        auto emit_plain = [&](std::string_view run) {
-            const auto cps = decode_utf8(run);
-            const FaceId fid = bold ? FaceId::bold : FaceId::regular;
-            for (size_t i = 0; i < cps.size(); ++i) {
-                append_glyph(out, cps[i], pen_x, pen_y, em_px, fid);
-                pen_x += glyph_metrics(cps[i], em_px, fid).advance;
-                if (i + 1 < cps.size()) {
-                    pen_x += kern(cps[i], cps[i + 1], em_px, fid);
-                }
-            }
-        };
-        if (contains_math(line)) {
-            for (const TextRun& run : split_math_runs(line)) {
-                if (run.math) {
-                    const MathBox box = layout_math(run.text, em_px);
-                    out.append(box.path, pen_x, pen_y);
-                    pen_x += box.width;
-                } else {
-                    emit_plain(run.text);
-                }
-            }
+    };
+    for (const TextRun& run : split_runs(utf8)) {
+        if (run.math) {
+            const MathBox box = layout_math(run.text, em_px, bold);
+            out.append(box.path, pen_x, 0.0);
+            pen_x += box.width;
         } else {
-            emit_plain(line);
-        }
-        if (pos != utf8.size()) {
-            pen_y -= kLineSpacing * em_px;
-            line_start = pos + 1;
+            emit_plain(run.text);
         }
     }
     return out;

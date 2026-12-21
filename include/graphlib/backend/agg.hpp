@@ -2,6 +2,7 @@
 // Raster backend over vendored AGG 2.4 — the same Anti-Grain Geometry engine
 // matplotlib renders with (ADR-0002). AGG types stay behind the pimpl; the
 // backend never leaks into the artist layer (ground rule #2).
+#include <filesystem>
 #include <memory>
 #include <span>
 #include <string>
@@ -27,15 +28,20 @@ public:
     void draw_markers(const GraphicsContext& gc, const Path& marker,
                       const Affine2D& marker_transform, const Path& positions,
                       const Affine2D& transform, const std::optional<Color>& face) override;
-    // draw_text: inherited glyph-outline implementation
+    void draw_text(const GraphicsContext& gc, Point pos, std::string_view text,
+                   const FontProperties& font, double angle_deg, HAlign ha, VAlign va) override;
 
     [[nodiscard]] Size canvas_size() const override;
+    /// Lay the figure out on a canvas of this size when figsize * dpi is not a
+    /// whole number of pixels; the buffer keeps its size (mpl truncates only
+    /// the buffer).
+    void set_canvas_size(Size size);
 
     /// RGBA8, straight (non-premultiplied) alpha, rows top-down — PNG-ready.
     [[nodiscard]] std::span<const unsigned char> buffer() const;
 
     /// Encode to PNG via stb_image_write; throws graphlib::Error on IO failure.
-    void write_png(const std::string& filename) const;
+    void write_png(const std::filesystem::path& filename) const;
 
 private:
     struct Impl;

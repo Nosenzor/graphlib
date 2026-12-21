@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <cmath>
 
+#include "core/color_mapping.hpp"
 #include "graphlib/axes.hpp"
 #include "graphlib/backend/renderer.hpp"
 
@@ -24,19 +25,13 @@ void PathCollection::draw(Renderer& renderer) {
     const Affine2D tf = axes->trans_data(canvas);
 
     GraphicsContext gc;
-    gc.color = edgecolor;
+    gc.color = detail::with_alpha(edgecolor, alpha);
     gc.linewidth = linewidth;
     gc.capstyle = CapStyle::butt;
     gc.clip_rect = axes->bbox_pixels(canvas);
     std::optional<Color> face;
     if (marker->filled) {
-        face = facecolor;
-    }
-    if (alpha) {
-        gc.color.a = *alpha;
-        if (face) {
-            face->a = *alpha;
-        }
+        face = detail::with_alpha(facecolor, alpha);
     }
 
     // Marker paths are in marker units (1 unit == markersize pt); scatter sizes
@@ -47,10 +42,7 @@ void PathCollection::draw(Renderer& renderer) {
         facecolors.empty() &&
         (sizes.size() == 1 ||
          std::all_of(sizes.begin(), sizes.end(), [&](double v) { return v == sizes.front(); }));
-    Path positions = Path::line(xdata, ydata);
-    if (axes->nonlinear_scale()) {
-        positions = positions.mapped([this](Point p) { return axes->scale_point(p); });
-    }
+    const Path positions = axes->scale_path(Path::line(xdata, ydata));
     if (uniform) {
         const double scale = renderer.points_to_pixels(std::sqrt(sizes.front()));
         renderer.draw_markers(gc, marker->path, Affine2D::scaling(scale, scale), positions, tf,
@@ -60,13 +52,14 @@ void PathCollection::draw(Renderer& renderer) {
             const double s = sizes[std::min(i, sizes.size() - 1)];
             const double scale = renderer.points_to_pixels(std::sqrt(s));
             const Point px = tf.apply(axes->scale_point({xdata[i], ydata[i]}));
+            if (!std::isfinite(px.x) || !std::isfinite(px.y)) {
+                continue; // masked point
+            }
             std::optional<Color> point_face = face;
             GraphicsContext point_gc = gc;
             if (!facecolors.empty()) {
-                Color fc = facecolors[std::min(i, facecolors.size() - 1)];
-                if (alpha) {
-                    fc.a *= *alpha;
-                }
+                const Color fc =
+                    detail::with_alpha(facecolors[std::min(i, facecolors.size() - 1)], alpha);
                 if (marker->filled) {
                     point_face = fc;
                 }
@@ -104,17 +97,16 @@ void QuadMesh::draw(Renderer& renderer) {
     const Affine2D tf = axes->trans_data(canvas);
 
     GraphicsContext gc;
-    gc.color.a = 0; // flat shading, no edges (mpl default)
+    gc.color.a = 0;         // flat shading, no edges (mpl default)
+    gc.antialiased = false; // mpl QuadMesh default: abutting cells show no seams
     gc.clip_rect = axes->bbox_pixels(canvas);
     const Normalize norm{vmin, vmax};
-    const double a_mult = alpha.value_or(1.0);
 
     renderer.open_group("quadmesh");
     for (size_t r = 0; r < rows; ++r) {
         for (size_t c = 0; c < cols; ++c) {
             const double v = values[r * cols + c];
-            Color face = (*cmap)(std::isnan(v) ? v : norm(v));
-            face.a *= a_mult;
+            const Color face = detail::with_alpha(detail::map_value(*cmap, norm, v), alpha);
             if (face.a <= 0) {
                 continue;
             }

@@ -5,9 +5,7 @@
 #include <catch2/catch_test_macros.hpp>
 
 #include <chrono>
-#include <cstdlib>
-#include <filesystem>
-#include <fstream>
+#include <cmath>
 #include <sstream>
 #include <vector>
 
@@ -17,40 +15,16 @@
 #include "graphlib/util.hpp"
 
 #include "conformance_scene.hpp"
+#include "harness.hpp"
 
 using namespace graphlib;
-namespace fs = std::filesystem;
 
 namespace {
 
 void check_pdf_golden(const std::string& name, const Figure& fig) {
     PdfRenderer renderer(fig.figsize[0] * 72.0, fig.figsize[1] * 72.0);
     fig.draw(renderer);
-    const std::string got = renderer.finalize();
-
-    const fs::path baseline =
-        fs::path(GRAPHLIB_TESTS_DIR) / "image" / "baselines" / "pdf" / (name + ".pdf");
-    if (std::getenv("GRAPHLIB_UPDATE_BASELINES") != nullptr) {
-        fs::create_directories(baseline.parent_path());
-        std::ofstream(baseline, std::ios::binary) << got;
-        WARN("baseline updated: " << baseline.string());
-        return;
-    }
-    std::ifstream in(baseline, std::ios::binary);
-    if (!in) {
-        FAIL("missing baseline " << baseline.string()
-                                 << " — run: cmake --build --preset dev --target update-baselines");
-    }
-    std::stringstream expected;
-    expected << in.rdbuf();
-    if (got != expected.str()) {
-        const fs::path dir = fs::path("image_failures") / name;
-        fs::create_directories(dir);
-        std::ofstream(dir / "got.pdf", std::ios::binary) << got;
-        std::ofstream(dir / "expected.pdf", std::ios::binary) << expected.str();
-        FAIL("PDF mismatch for '" << name << "' — inspect " << fs::absolute(dir).string());
-    }
-    SUCCEED();
+    test::check_bytes(name, "pdf", renderer.finalize());
 }
 
 } // namespace
@@ -82,6 +56,15 @@ TEST_CASE("golden: PDF text, dates, annotate, mathtext", "[golden]") {
                  .textcoords = "axes fraction",
                  .arrowprops = ArrowProps{.arrowstyle = "->"}});
     check_pdf_golden("text_dates_pdf", fig);
+}
+
+TEST_CASE("golden: PDF images, with and without alpha", "[golden]") {
+    Figure fig;
+    auto grid = fig.subplots(1, 2);
+    const std::vector<double> z{0, 1, 2, 3, std::nan(""), 5};
+    grid[0][0]->imshow(std::vector<double>{0, 1, 2, 3, 4, 5}, 2, 3);
+    grid[0][1]->imshow(z, 2, 3, {.alpha = 0.5});
+    check_pdf_golden("imshow_pdf", fig);
 }
 
 TEST_CASE("PDF structure: header, xref offsets, embedded fonts", "[pdf]") {

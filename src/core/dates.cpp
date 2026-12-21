@@ -6,6 +6,7 @@
 #include <string_view>
 
 #include "fmt.hpp"
+#include "graphlib/errors.hpp"
 
 namespace graphlib {
 
@@ -25,26 +26,56 @@ double date2num(std::chrono::system_clock::time_point tp) {
     return since_epoch.count() / 86400.0;
 }
 
+namespace {
+
+constexpr long long kUsPerSecond = 1000000LL;
+constexpr long long kUsPerDay = 86400LL * kUsPerSecond;
+constexpr long long kMinDay = -719162LL; // 0001-01-01
+constexpr long long kEndDay = 2932897LL; // 10000-01-01
+
+long long floor_div(long long a, long long b) {
+    return a / b - (a % b < 0 ? 1 : 0);
+}
+
+// Port of dates._from_ordinalf: microseconds since the epoch. Beyond ~70 years a
+// double cannot hold single microseconds, so mpl rounds those to multiples of 20
+// — without it, whole-second ticks land on 29.99999.
+long long to_microseconds(double datenum) {
+    const double exact = std::nearbyint(datenum * static_cast<double>(kUsPerDay));
+    if (!(exact >= static_cast<double>(kMinDay * kUsPerDay) &&
+          exact < static_cast<double>(kEndDay * kUsPerDay))) { // also NaN
+        throw ValueError("date value " + graphlib::detail::fmt_trim(datenum) +
+                         " is not between year 0001 and 9999 (datenums are days since "
+                         "1970-01-01)");
+    }
+    const auto us = static_cast<long long>(exact);
+    if (std::abs(datenum) <= 70.0 * 365.0) {
+        return us;
+    }
+    long long n = floor_div(us, 20);
+    const long long rem = us - n * 20;
+    if (rem > 10 || (rem == 10 && n % 2 != 0)) { // python round(): half to even
+        ++n;
+    }
+    return n * 20;
+}
+
+} // namespace
+
 CivilTime num2date(double datenum) {
     using namespace std::chrono;
-    double day_floor = std::floor(datenum);
-    // mpl _from_ordinalf rounds the fractional day to the nearest microsecond,
-    // so exact-second ticks never land on 29.999999... or -1e-8.
-    long long us = std::llround((datenum - day_floor) * 86400.0 * 1e6);
-    if (us >= 86400000000LL) { // rounded up to a full day
-        day_floor += 1.0;
-        us -= 86400000000LL;
-    }
-    const sys_days day{days{static_cast<long long>(day_floor)}};
-    const year_month_day ymd{day};
+    const long long total = to_microseconds(datenum);
+    const long long day_count = floor_div(total, kUsPerDay);
+    const long long us = total - day_count * kUsPerDay;
+    const year_month_day ymd{sys_days{days{day_count}}};
 
     CivilTime out;
     out.year = static_cast<int>(ymd.year());
     out.month = static_cast<unsigned>(ymd.month());
     out.day = static_cast<unsigned>(ymd.day());
-    out.hour = static_cast<int>(us / 3600000000LL);
-    out.minute = static_cast<int>((us % 3600000000LL) / 60000000LL);
-    out.second = static_cast<double>(us % 60000000LL) / 1e6;
+    out.hour = static_cast<int>(us / (3600 * kUsPerSecond));
+    out.minute = static_cast<int>((us / (60 * kUsPerSecond)) % 60);
+    out.second = static_cast<double>(us % (60 * kUsPerSecond)) / 1e6;
     return out;
 }
 
@@ -64,7 +95,7 @@ std::string two_digits(long v) {
     return v < 10 ? "0" + s : s;
 }
 
-/// The strftime subset the Concise tables use: %Y %b %d %H %M %S (+ literals).
+/// The strftime subset the Concise tables use: %Y %b %d %H %M %S %f (+ literals).
 std::string strf(const CivilTime& t, std::string_view fmt) {
     std::string out;
     for (size_t i = 0; i < fmt.size(); ++i) {
@@ -95,6 +126,11 @@ std::string strf(const CivilTime& t, std::string_view fmt) {
         case 'S':
             out += two_digits(static_cast<long>(std::floor(t.second)));
             break;
+        case 'f': {
+            const std::string us = std::to_string(std::lround(std::fmod(t.second, 1.0) * 1e6));
+            out += std::string(6 - us.size(), '0') + us;
+            break;
+        }
         default:
             out += fmt[i];
         }
@@ -120,12 +156,15 @@ constexpr std::array<int, 6> kMaxTicks = {11, 12, 11, 12, 11, 11};
 } // namespace
 
 std::pair<double, double> AutoDateLocator::nonsingular(double v0, double v1) const {
+    if (!std::isfinite(v0) || !std::isfinite(v1)) {
+        return {0.0, 1.0}; // no data yet: 1970-01-01 .. 1970-01-02
+    }
     if (v1 < v0) {
         std::swap(v0, v1);
     }
-    if (v0 == v1) { // mpl DateLocator: pad degenerate ranges by two days
-        v0 -= 2.0;
-        v1 += 2.0;
+    if (v0 == v1) { // a single date shows about four years around it
+        v0 -= 2.0 * 365.0;
+        v1 += 2.0 * 365.0;
     }
     return {v0, v1};
 }
@@ -134,23 +173,34 @@ std::vector<double> AutoDateLocator::tick_values(double vmin, double vmax) const
     if (vmax < vmin) {
         std::swap(vmin, vmax);
     }
+    // Whole microseconds from here on: k * step in days misses the ticks that
+    // fall exactly on a view limit, and spans truncate one unit short.
+    const long long us0 = dates::to_microseconds(vmin);
+    const long long us1 = dates::to_microseconds(vmax);
     const CivilTime c0 = num2date(vmin);
     const CivilTime c1 = num2date(vmax);
 
-    // Complete-unit spans (relativedelta semantics for years/months; total
-    // spans for the sub-day units, like mpl).
-    long num_months = (c1.year - c0.year) * 12L + (static_cast<long>(c1.month) - c0.month);
-    if (c1.day < c0.day) {
+    // Complete calendar months, as relativedelta counts them: step from vmin
+    // with the day clipped to the target month, back off if that passes vmax.
+    using namespace std::chrono;
+    long num_months =
+        (c1.year - c0.year) * 12L + static_cast<long>(c1.month) - static_cast<long>(c0.month);
+    const year_month target{year{c1.year}, month{c1.month}};
+    const day last = (target / std::chrono::last).day();
+    const sys_days reached{target / std::min(day{c0.day}, last)};
+    const long long time_of_day = us0 - dates::floor_div(us0, dates::kUsPerDay) * dates::kUsPerDay;
+    if (reached.time_since_epoch().count() * dates::kUsPerDay + time_of_day > us1) {
         --num_months;
     }
-    const long num_years = num_months / 12;
-    const double span_days = vmax - vmin;
-    const std::array<long, 6> nums = {num_years,
-                                      num_months,
-                                      static_cast<long>(span_days),
-                                      static_cast<long>(span_days * 24.0),
-                                      static_cast<long>(span_days * 24.0 * 60.0),
-                                      static_cast<long>(span_days * 86400.0)};
+    const long long span = us1 - us0;
+    constexpr std::array<long long, 6> kUnitUs = {0,
+                                                  0,
+                                                  dates::kUsPerDay,
+                                                  3600 * dates::kUsPerSecond,
+                                                  60 * dates::kUsPerSecond,
+                                                  dates::kUsPerSecond};
+    const std::array<long long, 6> nums = {num_months / 12,   num_months,        span / kUnitUs[2],
+                                           span / kUnitUs[3], span / kUnitUs[4], span / kUnitUs[5]};
 
     int level = 5;
     long interval = 1;
@@ -169,11 +219,9 @@ std::vector<double> AutoDateLocator::tick_values(double vmin, double vmax) const
         break;
     }
 
-    using namespace std::chrono;
     // Ticks outside [vmin, vmax] are legal for the years level only:
     // YearLocator._create_rrule spans Jan 1 of the floored/ceiled interval
     // multiples, while every other level clips via rrule.between(vmin, vmax).
-    constexpr double kEps = 1e-9; // FP guard for the inclusive endpoints
     std::vector<double> ticks;
     if (level == 0) {
         const long ymin = std::max(c0.year - (((c0.year % interval) + interval) % interval), 1L);
@@ -191,7 +239,8 @@ std::vector<double> AutoDateLocator::tick_values(double vmin, double vmax) const
                 }
                 const double t =
                     date2num(year_month_day{year{static_cast<int>(y)}, month{m}, day{1}});
-                if (t >= vmin - kEps && t <= vmax + kEps) {
+                const long long t_us = static_cast<long long>(t) * dates::kUsPerDay;
+                if (t_us >= us0 && t_us <= us1) {
                     ticks.push_back(t);
                 }
             }
@@ -208,23 +257,18 @@ std::vector<double> AutoDateLocator::tick_values(double vmin, double vmax) const
             }
             return (day - 1) % static_cast<unsigned>(interval) == 0;
         };
-        for (double d = std::floor(vmin); d <= std::floor(vmax); d += 1.0) {
-            const CivilTime c = num2date(d);
-            if (day_selected(c.day) && d >= vmin - kEps && d <= vmax + kEps) {
-                ticks.push_back(d);
+        for (long long d = -dates::floor_div(-us0, dates::kUsPerDay);
+             d <= dates::floor_div(us1, dates::kUsPerDay); ++d) {
+            const auto t = static_cast<double>(d);
+            if (day_selected(num2date(t).day)) {
+                ticks.push_back(t);
             }
         }
     } else { // sub-day units: whole multiples of the interval within each day
-        const double unit_days = level == 3   ? 1.0 / 24.0
-                                 : level == 4 ? 1.0 / (24.0 * 60.0)
-                                              : 1.0 / 86400.0;
-        const double step = unit_days * static_cast<double>(interval);
-        for (double k = std::ceil((vmin - kEps) / step);; k += 1.0) {
-            const double t = k * step;
-            if (t > vmax + kEps) {
-                break;
-            }
-            ticks.push_back(t);
+        const long long step = kUnitUs[static_cast<size_t>(level)] * interval;
+        for (long long t = -dates::floor_div(-us0, step) * step; t <= us1; t += step) {
+            // Whole seconds over 86400, the exact arithmetic of mpl's date2num.
+            ticks.push_back(static_cast<double>(t / dates::kUsPerSecond) / 86400.0);
         }
     }
     return ticks;
@@ -232,7 +276,7 @@ std::vector<double> AutoDateLocator::tick_values(double vmin, double vmax) const
 
 namespace {
 // ConciseDateFormatter tables (mpl defaults).
-constexpr std::array<std::string_view, 6> kFormats = {"%Y", "%b", "%d", "%H:%M", "%H:%M", "%S"};
+constexpr std::array<std::string_view, 6> kFormats = {"%Y", "%b", "%d", "%H:%M", "%H:%M", "%S.%f"};
 constexpr std::array<std::string_view, 6> kZeroFormats = {"",      "%Y",    "%b",
                                                           "%b-%d", "%H:%M", "%H:%M"};
 constexpr std::array<std::string_view, 6> kOffsetFormats = {
@@ -309,16 +353,29 @@ std::vector<std::string> ConciseDateFormatter::format_ticks(std::span<const doub
                             : a.level == 3 ? t.hour
                             : a.level == 4 ? t.minute
                                            : std::floor(t.second);
-        const bool zero = a.level == 5 ? (std::floor(t.second) == 0.0)
-                                       : comp == zerovals[static_cast<size_t>(a.level)];
+        const bool zero =
+            a.level == 5 ? t.second == 0.0 : comp == zerovals[static_cast<size_t>(a.level)];
         const std::string_view fmt = zero ? kZeroFormats[static_cast<size_t>(a.level)]
                                           : kFormats[static_cast<size_t>(a.level)];
         labels.push_back(strf(t, fmt));
     }
+    // Fractional seconds keep as many decimals as the label that needs the most.
+    size_t keep = 0;
+    for (const std::string& label : labels) {
+        if (label.find('.') != std::string::npos) {
+            keep = std::max(keep, label.find_last_not_of('0') + 1);
+        }
+    }
+    for (std::string& label : labels) {
+        if (label.find('.') != std::string::npos) {
+            label.resize(label[keep - 1] == '.' ? keep - 1 : keep);
+        }
+    }
     return labels;
 }
 
-std::string ConciseDateFormatter::offset_text(std::span<const double> locs, double, double) const {
+std::string ConciseDateFormatter::offset_text(std::span<const double> locs, double view_vmin,
+                                              double view_vmax) const {
     if (locs.empty()) {
         return {};
     }
@@ -326,8 +383,9 @@ std::string ConciseDateFormatter::offset_text(std::span<const double> locs, doub
     if (!a.show_offset) {
         return {};
     }
-    // mpl: the offset is the LAST tick rendered at the offset level's format.
-    return strf(num2date(locs.back()), kOffsetFormats[static_cast<size_t>(a.level)]);
+    // The offset names the tick nearest the text, at the right end of the axis.
+    const double loc = view_vmin > view_vmax ? locs.front() : locs.back();
+    return strf(num2date(loc), kOffsetFormats[static_cast<size_t>(a.level)]);
 }
 
 } // namespace graphlib

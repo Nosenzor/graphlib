@@ -22,6 +22,8 @@ bool pause(const std::vector<Figure*>&, double) {
     unavailable();
 }
 
+void close(Figure*) {} // no window can exist
+
 bool interactive_available() {
     return false;
 }

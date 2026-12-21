@@ -32,8 +32,11 @@ struct GraphicsContext {
     DashPattern dashes{};
     CapStyle capstyle = CapStyle::butt;
     JoinStyle joinstyle = JoinStyle::round;
-    bool antialiased = true;
+    bool antialiased = true;       // false: hard pixel edges (raster), crispEdges (SVG)
     std::optional<Bbox> clip_rect; // device pixels, y-up display coords
+    /// Pixel snapping on raster backends (mpl gc.set_snap): unset snaps paths
+    /// made of horizontal and vertical lines only, true always, false never.
+    std::optional<bool> snap{};
 };
 
 /// Line style tokens: '-', '--', '-.', ':', 'None'/''/' ' (accepted spellings

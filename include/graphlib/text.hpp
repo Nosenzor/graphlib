@@ -29,7 +29,8 @@ public:
     Color color{0, 0, 0, 1};            // rc text.color
     HAlign ha = HAlign::left;
     VAlign va = VAlign::baseline;
-    double rotation = 0.0; ///< degrees CCW (mpl `rotation`)
+    double rotation = 0.0;                               ///< degrees CCW (mpl `rotation`)
+    RotationMode rotation_mode = RotationMode::standard; ///< mpl `rotation_mode`
     bool bold = false;
 
     /// Owning axes; required when coords == data (set by Axes::text()).
@@ -47,7 +48,7 @@ struct TextBboxProps {
     std::string facecolor;               ///< rc patch.facecolor
     std::string edgecolor;               ///< rc patch.edgecolor
     std::optional<double> linewidth;     ///< rc patch.linewidth
-    double alpha = 1.0;
+    double alpha = 1.0;                  ///< other than 1: replaces the alpha of both colors
 };
 
 /// Arrow options for Axes::annotate (mirrors the `arrowprops` dict with an
@@ -67,7 +68,7 @@ struct ArrowProps {
 /// (Composition instead of inheritance: the text artist is the `text` member.)
 class Annotation final : public Artist {
 public:
-    Annotation() { zorder = 3.0; }
+    Annotation();
 
     Text text;    ///< annotation text; its position is computed at draw time
     Point xy;     ///< annotated point, in `xycoords`
@@ -76,6 +77,13 @@ public:
     CoordSys textcoords = CoordSys::data; ///< offset_points is relative to xy
     std::optional<ArrowProps> arrowprops;
     std::optional<TextBboxProps> bbox_props; ///< mpl's `bbox=` kwarg
+
+    /// rc patch.* at creation: what `arrowprops` and `bbox_props` leave empty.
+    struct PatchDefaults {
+        Color facecolor;
+        Color edgecolor;
+        double linewidth = 1.0;
+    } patch_defaults;
 
     Axes* axes = nullptr;
 

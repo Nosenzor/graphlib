@@ -67,6 +67,8 @@ add_library(graphlib STATIC
     src/backends/pdf/pdf_renderer.cpp
     src/backends/svg/svg_renderer.cpp
     src/core/axes.cpp
+    src/core/axes_limits.cpp
+    src/core/axes_layout.cpp
     src/core/axis.cpp
     src/core/collections.cpp
     src/core/color.cpp
@@ -84,6 +86,7 @@ add_library(graphlib STATIC
     src/core/markers.cpp
     src/core/patches.cpp
     src/core/path.cpp
+    src/core/path_converters.cpp
     src/core/path_simplify.cpp
     src/core/pyplot.cpp
     src/core/rc.cpp
@@ -94,6 +97,7 @@ add_library(graphlib STATIC
     src/text/font_manager.cpp
     src/text/mathtext.cpp
     src/text/stb_impl.cpp
+    src/text/text_layout.cpp
 )
 set_source_files_properties(src/text/stb_impl.cpp PROPERTIES
     COMPILE_OPTIONS "$<IF:$<CXX_COMPILER_ID:MSVC>,/w,-w>")
@@ -151,13 +155,16 @@ if(MSVC)
     endif()
 else()
     target_compile_options(graphlib PRIVATE -Wall -Wextra -Wpedantic -Wshadow -Wconversion)
+    # Determinism: compilers fuse a*b+c into one rounding by default where the
+    # target has FMA (arm64), and an ulp can move a value to the next color.
+    target_compile_options(graphlib PRIVATE -ffp-contract=off)
     if(GRAPHLIB_WERROR)
         target_compile_options(graphlib PRIVATE -Werror)
     endif()
 endif()
 
 # Install & export: `find_package(graphlib)` -> graphlib::graphlib
-# (v1.0 packaging; see README "Get it"). Interactive builds link a
+# (v1.0 packaging; see README "Build & play"). Interactive builds link a
 # FetchContent GLFW that is not in the export set, so they are not
 # installable packages — build with GRAPHLIB_INTERACTIVE=OFF to install.
 if(GRAPHLIB_INSTALL AND GRAPHLIB_INTERACTIVE)
@@ -193,7 +200,13 @@ if(GRAPHLIB_INSTALL AND NOT GRAPHLIB_INTERACTIVE)
     set(CPACK_PACKAGE_VERSION ${PROJECT_VERSION})
     set(CPACK_GENERATOR "TGZ;ZIP")
     set(CPACK_SOURCE_GENERATOR "TGZ")
-    set(CPACK_SOURCE_IGNORE_FILES "/build/" "/\\.git/" "/\\.claude/" "/image_failures/")
+    # Local state, CI/agent tooling and stray example output stay out of the
+    # source package; the last pattern matches images in the repository root only.
+    string(REGEX REPLACE "([][+.*()^$?|\\])" "\\\\\\1" root_regex "${CMAKE_CURRENT_SOURCE_DIR}")
+    set(CPACK_SOURCE_IGNORE_FILES
+        "/build/" "/cmake-build-[^/]*/" "/image_failures/" "/__pycache__/"
+        "/\\.git/" "/\\.github/" "/\\.claude/" "/\\.agents/" "/\\.omc/" "/\\.idea/" "/\\.vscode/"
+        "^${root_regex}/[^/]*\\.(svg|png|pdf)$")
     include(CPack)
 endif()
 
@@ -213,32 +226,35 @@ endif()
 # Docs site: static pages + generated gallery + Doxygen API reference,
 # assembled into build/<preset>/docs/site by one command:
 #   cmake --build --preset <p> --target docs
-find_package(Doxygen QUIET)
-set(GRAPHLIB_DOCS_OUT "${CMAKE_CURRENT_BINARY_DIR}/docs/site")
-configure_file(docs/Doxyfile.in "${CMAKE_CURRENT_BINARY_DIR}/docs/Doxyfile" @ONLY)
-add_custom_target(docs
-    COMMAND ${CMAKE_COMMAND} -E make_directory "${GRAPHLIB_DOCS_OUT}"
-    COMMAND ${CMAKE_COMMAND} -E copy_directory
-            "${CMAKE_CURRENT_SOURCE_DIR}/docs/site" "${GRAPHLIB_DOCS_OUT}"
-    COMMAND ${CMAKE_COMMAND} -E copy_directory
-            "${CMAKE_CURRENT_SOURCE_DIR}/docs/gallery" "${GRAPHLIB_DOCS_OUT}/gallery"
-    COMMAND ${CMAKE_COMMAND}
-            -DGALLERY_DIR=${CMAKE_CURRENT_SOURCE_DIR}/docs/gallery
-            -DEXAMPLES_DIR=${CMAKE_CURRENT_SOURCE_DIR}/examples
-            -DOUT_HTML=${GRAPHLIB_DOCS_OUT}/gallery.html
-            -P "${CMAKE_CURRENT_SOURCE_DIR}/cmake/MakeGallery.cmake"
-    COMMAND ${CMAKE_COMMAND} -E copy_directory
-            "${CMAKE_CURRENT_SOURCE_DIR}/docs/conformance/mpl"
-            "${GRAPHLIB_DOCS_OUT}/conformance"
-    COMMAND ${CMAKE_COMMAND}
-            -DGALLERY_DIR=${CMAKE_CURRENT_SOURCE_DIR}/docs/gallery
-            -DMPL_DIR=${CMAKE_CURRENT_SOURCE_DIR}/docs/conformance/mpl
-            -DOUT_HTML=${GRAPHLIB_DOCS_OUT}/conformance.html
-            -P "${CMAKE_CURRENT_SOURCE_DIR}/cmake/MakeConformance.cmake"
-    COMMAND $<IF:$<BOOL:${DOXYGEN_FOUND}>,${DOXYGEN_EXECUTABLE},${CMAKE_COMMAND}>
-            $<IF:$<BOOL:${DOXYGEN_FOUND}>,${CMAKE_CURRENT_BINARY_DIR}/docs/Doxyfile,-E>
-            $<$<NOT:$<BOOL:${DOXYGEN_FOUND}>>:echo>
-            $<$<NOT:$<BOOL:${DOXYGEN_FOUND}>>:"doxygen not found - API reference skipped">
-    WORKING_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/docs"
-    COMMENT "Assembling docs site -> ${GRAPHLIB_DOCS_OUT}"
-    VERBATIM)
+# Top-level builds only: a parent project may well have its own `docs` target.
+if(PROJECT_IS_TOP_LEVEL)
+    find_package(Doxygen QUIET)
+    set(GRAPHLIB_DOCS_OUT "${CMAKE_CURRENT_BINARY_DIR}/docs/site")
+    configure_file(docs/Doxyfile.in "${CMAKE_CURRENT_BINARY_DIR}/docs/Doxyfile" @ONLY)
+    add_custom_target(docs
+        COMMAND ${CMAKE_COMMAND} -E make_directory "${GRAPHLIB_DOCS_OUT}"
+        COMMAND ${CMAKE_COMMAND} -E copy_directory
+                "${CMAKE_CURRENT_SOURCE_DIR}/docs/site" "${GRAPHLIB_DOCS_OUT}"
+        COMMAND ${CMAKE_COMMAND} -E copy_directory
+                "${CMAKE_CURRENT_SOURCE_DIR}/docs/gallery" "${GRAPHLIB_DOCS_OUT}/gallery"
+        COMMAND ${CMAKE_COMMAND}
+                -DGALLERY_DIR=${CMAKE_CURRENT_SOURCE_DIR}/docs/gallery
+                -DEXAMPLES_DIR=${CMAKE_CURRENT_SOURCE_DIR}/examples
+                -DOUT_HTML=${GRAPHLIB_DOCS_OUT}/gallery.html
+                -P "${CMAKE_CURRENT_SOURCE_DIR}/cmake/MakeGallery.cmake"
+        COMMAND ${CMAKE_COMMAND} -E copy_directory
+                "${CMAKE_CURRENT_SOURCE_DIR}/docs/conformance/mpl"
+                "${GRAPHLIB_DOCS_OUT}/conformance"
+        COMMAND ${CMAKE_COMMAND}
+                -DGALLERY_DIR=${CMAKE_CURRENT_SOURCE_DIR}/docs/gallery
+                -DMPL_DIR=${CMAKE_CURRENT_SOURCE_DIR}/docs/conformance/mpl
+                -DOUT_HTML=${GRAPHLIB_DOCS_OUT}/conformance.html
+                -P "${CMAKE_CURRENT_SOURCE_DIR}/cmake/MakeConformance.cmake"
+        COMMAND $<IF:$<BOOL:${DOXYGEN_FOUND}>,${DOXYGEN_EXECUTABLE},${CMAKE_COMMAND}>
+                $<IF:$<BOOL:${DOXYGEN_FOUND}>,${CMAKE_CURRENT_BINARY_DIR}/docs/Doxyfile,-E>
+                $<$<NOT:$<BOOL:${DOXYGEN_FOUND}>>:echo>
+                $<$<NOT:$<BOOL:${DOXYGEN_FOUND}>>:"doxygen not found - API reference skipped">
+        WORKING_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/docs"
+        COMMENT "Assembling docs site -> ${GRAPHLIB_DOCS_OUT}"
+        VERBATIM)
+endif()

@@ -11,7 +11,8 @@ using graphlib::linspace;
 
 namespace {
 void make_plot(const std::string& style_name) {
-    graphlib::style::use(style_name);
+    plt::style::use("default"); // sheets overlay the current settings
+    plt::style::use(style_name);
     plt::figure({.figsize = {{6.4, 4.0}}});
     const auto x = linspace(0.0, 2.0 * std::numbers::pi, 200);
     for (int k = 0; k < 4; ++k) {
@@ -33,6 +34,6 @@ int main() {
     for (const auto* style : {"default", "ggplot", "dark_background"}) {
         make_plot(style);
     }
-    graphlib::style::use("default"); // leave the process clean
+    plt::style::use("default"); // leave the process clean
     return 0;
 }

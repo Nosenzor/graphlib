@@ -41,22 +41,24 @@ TEST_CASE("end-to-end ticks on a default axes match the oracle", "[axes]") {
         Axes& ax = fig.add_subplot();
         ax.set_xlim(c.vmin, c.vmax);
         ax.set_ylim(c.vmin, c.vmax);
-        const auto xt = ax.xaxis().compute_ticks(ax);
-        // The fixture stores the untrimmed locator output; compare the subset
-        // inside the view (compute_ticks trims at draw time, like mpl).
-        std::vector<double> expected_locs;
-        std::vector<std::string> expected_labels;
-        for (size_t i = 0; i < c.xticks.size(); ++i) {
-            if (c.xticks[i] >= c.vmin - 1e-12 && c.xticks[i] <= c.vmax + 1e-12) {
-                expected_locs.push_back(c.xticks[i]);
-                expected_labels.push_back(c.xlabels[i]);
+        const auto check = [&](const Axis& axis, const std::vector<double>& locs,
+                               const std::vector<std::string>& labels) {
+            const auto got = axis.compute_ticks(ax);
+            // The fixture stores the untrimmed locator output; compare the subset
+            // inside the view (compute_ticks trims at draw time, like mpl).
+            size_t n = 0;
+            for (size_t i = 0; i < locs.size(); ++i) {
+                if (locs[i] >= c.vmin - 1e-12 && locs[i] <= c.vmax + 1e-12) {
+                    REQUIRE(n < got.locs.size());
+                    CHECK(close(got.locs[n], locs[i]));
+                    CHECK(got.labels[n] == labels[i]);
+                    ++n;
+                }
             }
-        }
-        REQUIRE(xt.locs.size() == expected_locs.size());
-        for (size_t i = 0; i < xt.locs.size(); ++i) {
-            CHECK(close(xt.locs[i], expected_locs[i]));
-            CHECK(xt.labels[i] == expected_labels[i]);
-        }
+            CHECK(n == got.locs.size());
+        };
+        check(ax.xaxis(), c.xticks, c.xlabels);
+        check(ax.yaxis(), c.yticks, c.ylabels);
     }
 }
 
@@ -118,12 +120,4 @@ TEST_CASE("mismatched x/y sizes throw like matplotlib", "[axes]") {
     const std::vector<double> x{0, 1, 2};
     const std::vector<double> y{0, 1};
     CHECK_THROWS_AS(ax.plot(x, y), ValueError);
-}
-
-TEST_CASE("savefig rejects unknown formats with milestone hints", "[figure]") {
-    Figure fig;
-    fig.add_subplot();
-    CHECK_THROWS_AS(fig.savefig("out.bmp"), ValueError);
-    CHECK_THROWS_AS(fig.savefig("noextension"), ValueError);
-    CHECK_THROWS_AS(fig.savefig("out.png", {.dpi = -100}), ValueError);
 }

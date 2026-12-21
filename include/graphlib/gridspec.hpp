@@ -4,8 +4,6 @@
 
 namespace graphlib {
 
-/// A grid of subplot cells inside the figure's subplot region
-/// (rc figure.subplot.{left,right,bottom,top,wspace,hspace}).
 /// kwargs of GridSpec (mpl names; fractions of figure width/height).
 struct GridSpecOpts {
     double left = 0.125;  // rc figure.subplot.left
@@ -16,14 +14,13 @@ struct GridSpecOpts {
     double hspace = 0.2;  // rc figure.subplot.hspace
 };
 
-/// Grid layout for subplots (mirrors matplotlib.gridspec.GridSpec).
+/// Grid layout for subplots (mirrors matplotlib.gridspec.GridSpec): a grid of
+/// cells inside the figure's subplot region
+/// (rc figure.subplot.{left,right,bottom,top,wspace,hspace}).
 class GridSpec {
 public:
     GridSpec(int nrows, int ncols);
-    GridSpec(int nrows, int ncols, const GridSpecOpts& opts)
-        : nrows_(nrows), ncols_(ncols),
-          region_(Bbox::from_extents(opts.left, opts.bottom, opts.right, opts.top)),
-          wspace_(opts.wspace), hspace_(opts.hspace) {}
+    GridSpec(int nrows, int ncols, const GridSpecOpts& opts);
 
     /// Cell rect in figure fraction; row 0 is the TOP row (mpl convention).
     [[nodiscard]] Bbox cell(int row, int col) const;

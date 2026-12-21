@@ -33,6 +33,11 @@ TEST_CASE("norms match the matplotlib oracle", "[cmap]") {
     }
 }
 
+TEST_CASE("a norm without extent maps everything to 0", "[cmap]") {
+    CHECK(Normalize{2.0, 2.0}(5.0) == 0.0); // Normalize.__call__: "elif vmin == vmax"
+    CHECK(LogNorm{2.0, 2.0}(5.0) == 0.0);
+}
+
 TEST_CASE("colormap registry", "[cmap]") {
     CHECK(get_cmap("viridis").size() == 256);
     CHECK(get_cmap("tab10").size() == 10);

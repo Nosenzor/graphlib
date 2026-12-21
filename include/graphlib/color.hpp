@@ -19,14 +19,13 @@ struct Color {
 };
 
 namespace colors {
-/// The default property cycle (rcParams axes.prop_cycle) — tab10.
+/// The tab10 palette: matplotlib's default property cycle.
 extern const std::array<Color, 10> tab10;
 } // namespace colors
 
 /// Parse any matplotlib color spec: 'r', 'red', 'tab:blue', '#1f77b4', '#abc',
-/// '#rrggbbaa', '0.8' (gray), 'C0'..'Cn' (property cycle), 'none'.
+/// '#rrggbbaa', '0.8' (gray), 'C0'..'Cn' (rc axes.prop_cycle), 'none'.
 /// Throws graphlib::ValueError on anything else.
-/// NOTE(v0.3): 'CN' resolves against the default tab10 cycle until rcParams land.
 Color to_color(std::string_view spec);
 
 /// True if `spec` parses as a color (mirrors matplotlib.colors.is_color_like).

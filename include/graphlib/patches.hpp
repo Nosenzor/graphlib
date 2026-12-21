@@ -32,6 +32,7 @@ public:
     /// bar/hist bottoms pin to 0, spans to their extents.
     std::vector<double> sticky_x;
     std::vector<double> sticky_y;
+    bool clip_on = true; ///< clip to the axes box (pie wedges do not)
 
     void draw(Renderer& renderer) override;
 
@@ -54,7 +55,8 @@ public:
     [[nodiscard]] Path get_path() const override;
 };
 
-/// Closed (or open) polygon through `points`.
+/// Closed (or open) polygon through `points`. A non-finite point ends the
+/// current ring; the next finite one starts another.
 class Polygon final : public Patch {
 public:
     explicit Polygon(std::vector<Point> pts, bool close = true)

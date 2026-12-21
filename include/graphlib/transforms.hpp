@@ -1,7 +1,7 @@
 #pragma once
 // Mirrors matplotlib.transforms — see docs/DESIGN.md §4.
-// v0.1 is affine-only; the nonaffine scale slot (log axes) arrives in v0.3 and is
-// applied at the artist/axes layer, so the renderer contract stays affine.
+// Affine only: nonaffine scales (log axes) are applied by Axes::scale_point, so
+// the renderer contract stays affine.
 #include <array>
 
 namespace graphlib {

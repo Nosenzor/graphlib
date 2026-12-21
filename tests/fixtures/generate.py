@@ -2,11 +2,13 @@
 """Generate oracle fixtures from the local matplotlib installation (mpl-parity skill §4).
 
 Run from the repo root:  python3 tests/fixtures/generate.py
+with the versions pinned in tools/requirements-oracle.txt.
 
 Outputs, all COMMITTED (CI has no Python):
   *.json        — human-readable/diffable record of the oracle values
   fixtures.inc  — the same data as C++ tables, consumed by the unit tests
-Each output records the matplotlib version it was generated from.
+  figures.inc   — same, for the whole-figure cases (figure_cases.py)
+Each JSON file records the matplotlib and numpy versions it was generated with.
 """
 
 import json
@@ -14,12 +16,16 @@ import pathlib
 
 import matplotlib
 
+matplotlib.rcdefaults()  # immune to the user's (or the system's) matplotlibrc
 matplotlib.use("svg")
 import matplotlib.pyplot as plt
 import matplotlib.ticker as mticker
+import numpy as np
+
+import figure_cases
 
 HERE = pathlib.Path(__file__).resolve().parent
-META = {"matplotlib": matplotlib.__version__}
+META = {"matplotlib": matplotlib.__version__, "numpy": np.__version__}
 
 
 def ticker_raw():
@@ -165,7 +171,6 @@ def offset_labels():
 
 def hist_bins():
     """np.histogram-compatible binning (bins=int over data range)."""
-    import numpy as np
     datasets = [
         [float(v) for v in np.linspace(0, 10, 47) ** 1.3],
         [float(v) for v in np.sin(np.linspace(0, 6.283, 100))],
@@ -200,7 +205,6 @@ def bar_autoscale():
 def colormap_samples():
     """Colormap lookups incl. under/over/bad + norm values (v0.4 oracle)."""
     import math
-    import numpy as np
     xs = [-0.5, 0.0, 0.1, 0.25, 0.5, 0.75, 0.99, 1.0, 1.5, float("nan")]
     cases = []
     for name in ["viridis", "plasma", "coolwarm", "gray", "jet", "tab10"]:
@@ -309,7 +313,6 @@ def path_simplify():
     """Path simplification oracle: input polyline -> Path.cleaned(simplify=True)
     vertices/codes at the default threshold (rc path.simplify_threshold = 1/9).
     Inputs >= 128 vertices so should_simplify holds."""
-    import numpy as np
     from matplotlib.path import Path as MPath
 
     def build(name, xs, ys, codes=None):
@@ -346,10 +349,134 @@ def path_simplify():
     return cases
 
 
+def axis_pipeline():
+    """The full tick pipeline of one axis, as drawn: visible major/minor locations
+    and labels, offset text. Covers the branches a default 6.4x4.8 figure with a
+    round view never reaches (sub-decade logs, skipped decades, edge ticks, uneven
+    or user-set majors, inverted axes, short date spans)."""
+    import matplotlib.dates as mdates
+    from matplotlib.transforms import _interval_contains_close
+    default = (6.4, 4.8)
+    cases_in = [
+        # (scale, axis, figsize, vmin, vmax, set_ticks majors or [])
+        # log: labels between decades (minor_thresholds (1, 0.4)) and AutoLocator fallback
+        ("log", "y", default, 2.0, 8.0, []),
+        ("log", "y", default, 1.0, 10.0, []),
+        ("log", "x", default, 3.0, 30.0, []),
+        ("log", "x", default, 0.5, 8.0, []),
+        ("log", "x", default, 2.0, 5.0, []),
+        ("log", "x", default, 1e-3, 2e-3, []),
+        ("log", "x", default, 999.0, 1001.0, []),
+        ("log", "x", default, 8.0, 2.0, []),
+        ("log", "y", default, 0.02, 0.05, [0.02, 0.03, 0.05]),
+        # log: stride > 1 (no minors), from the range or from the figure size
+        ("log", "x", default, 1.0, 1e9, []),
+        ("log", "x", default, 1.0, 1e10, []),
+        ("log", "x", (3.0, 2.0), 1.0, 1e6, []),
+        # log: decades far below the view must be trimmed in log space
+        ("log", "x", default, 1e-6, 1e6, []),
+        ("log", "x", default, 1e-14, 1e19, []),
+        ("log", "x", default, 1e5, 1e-5, []),
+        # linear minors: a tick on the view edge, uneven majors
+        ("linear", "x", default, -0.7, 0.3, []),
+        ("linear", "x", default, 0.3, -0.7, []),
+        ("linear", "x", default, 0.0, 5.0, [0.0, 1.0, 5.0]),
+        ("linear", "x", default, 0.0, 1.0, [1.0, 0.0, 0.5]),
+        # offset text: unit exponent, ticks straddling a large power of ten
+        ("linear", "x", default, 1.9995, 2.0005, []),
+        ("linear", "x", default, -2.0005, -1.9995, []),
+        ("linear", "x", default, 1.65799, 1.65805, []),
+        ("linear", "y", (3.0, 2.0), 4.10815238254275, 4.110909752419563, []),
+        ("linear", "y", (6.4, 2.0), 0.3727404930662514, 0.37275455907198735, []),
+        # dates: ticks exactly on the limits, spans of whole units, 20 us rounding
+        ("date", "x", default, 19000.0, 19000.002, []),
+        ("date", "x", default, 19000.0, 19000.25, []),
+        ("date", "x", default, 18546.5, 18546.51736111111, []),
+        ("date", "x", default, 5543.0, 5543.035416666667, []),
+        ("date", "x", default, 36308.73966431501, 36308.742005852306, []),
+        ("date", "x", default, 28788.0, 28787.0, []),
+        ("date", "x", default, 19000.5, 18999.9, []),
+        ("date", "x", default, 18292.0, 18443.0, []),  # Jan 31 .. Jun 30: 5 months
+        ("date", "x", default, -719162.0, 2932896.0, []),  # the whole valid range
+        ("date", "x", default, -200.0, -150.0, []),
+        ("date", "x", default, 19000.0, 19001.0, [19000.0, 19000.5 + 0.25 / 86400]),
+        ("date", "x", default, 19000.0, 19000.0001, [19000.0, 19000.0 + 1.5 / 86400,
+                                                     19000.0 + 3.0 / 86400]),
+    ]
+    cases = []
+    for scale, name, figsize, vmin, vmax, majors in cases_in:
+        fig, ax = plt.subplots(figsize=figsize)
+        axis = ax.xaxis if name == "x" else ax.yaxis
+        if scale == "log":
+            axis._set_axes_scale("log")
+        if scale == "linear":
+            ax.minorticks_on()
+        if scale == "date":
+            loc = mdates.AutoDateLocator()
+            axis.set_major_locator(loc)
+            axis.set_major_formatter(mdates.ConciseDateFormatter(loc))
+        if majors:
+            axis.set_ticks(majors)
+        (ax.set_xlim if name == "x" else ax.set_ylim)(vmin, vmax)
+        fig.canvas.draw()
+        interval = axis.get_transform().transform(axis.get_view_interval())
+
+        def visible(minor):
+            ticks = zip(axis.get_ticklocs(minor=minor), axis.get_ticklabels(minor=minor))
+            return [(float(t), lab.get_text()) for t, lab in ticks
+                    if _interval_contains_close(interval, axis.get_transform().transform(t))]
+        cases.append({
+            "scale": scale, "axis": name, "figsize": list(figsize),
+            "vmin": vmin, "vmax": vmax, "fixed": majors,
+            "major": [t for t, _ in visible(False)],
+            "major_labels": [lab for _, lab in visible(False)],
+            "offset": axis.get_offset_text().get_text(),
+            "minor": [t for t, _ in visible(True)],
+            "minor_labels": [lab for _, lab in visible(True)],
+        })
+        plt.close(fig)
+    return cases
+
+
+def singular_limits():
+    """Locator.nonsingular for no data ("inf") and for a single value."""
+    import matplotlib.dates as mdates
+    inf = float("inf")
+    cases = []
+    for kind, vmin, vmax in [
+            ("log", inf, -inf), ("log", 5.0, 5.0), ("log", 10.0, 10.0), ("log", 1000.0, 1000.0),
+            ("log", 0.001, 0.001), ("log", 20.0, 3.0),
+            ("date", inf, -inf), ("date", 19000.0, 19000.0), ("date", 19001.0, 19000.0)]:
+        fig, ax = plt.subplots()
+        if kind == "log":
+            ax.set_xscale("log")
+            loc = ax.xaxis.get_major_locator()
+        else:
+            loc = mdates.AutoDateLocator()
+            ax.xaxis.set_major_locator(loc)
+        lo, hi = loc.nonsingular(vmin, vmax)
+        cases.append({"kind": kind, "vmin": vmin, "vmax": vmax, "lo": float(lo), "hi": float(hi)})
+        plt.close(fig)
+    return cases
+
+
 # ---------------------------------------------------------------- emission
 
+def stable(value, key=None):
+    """Round floats to 15 significant digits: the 16th and 17th depend on the
+    numpy/libm build, and regenerating must not churn unrelated tables. View
+    limits and fixed ticks are literal inputs and stay exact."""
+    if isinstance(value, dict):
+        return {k: stable(v, k) for k, v in value.items()}
+    if isinstance(value, list):
+        return [stable(v, key) for v in value]
+    if isinstance(value, float) and key not in ("vmin", "vmax", "fixed"):
+        return float(f"{value:.15g}")
+    return value
+
+
 def cxx_str(s: str) -> str:
-    out = s.replace("\\", "\\\\").replace('"', '\\"')
+    out = s.replace("\\", "\\\\").replace('"', '\\"').replace("\n", "\\n")
     return f'"{out}"'
 
 
@@ -357,7 +484,9 @@ def cxx_num(v: float) -> str:
     r = repr(float(v))
     if "nan" in r:
         return 'std::nan("")'
-    return r if ("." in r or "e" in r or "inf" in r) else r + ".0"
+    if "inf" in r:
+        return r.replace("inf", "HUGE_VAL")
+    return r if ("." in r or "e" in r) else r + ".0"
 
 
 def cxx_vec(vals, fn) -> str:
@@ -504,6 +633,28 @@ def emit_inc(data: dict) -> None:
                  f'{cxx_vec(c["out"], cxx_num)}}},')
     L.append("};\n")
 
+    L.append("struct AxisPipelineCase { std::string scale; std::string axis; double w; double h; "
+             "double vmin; double vmax; std::vector<double> fixed; std::vector<double> major; "
+             "std::vector<std::string> major_labels; std::string offset; "
+             "std::vector<double> minor; std::vector<std::string> minor_labels; };")
+    L.append("inline const std::vector<AxisPipelineCase> axis_pipeline = {")
+    for c in data["axis_pipeline"]:
+        L.append(f'    {{{cxx_str(c["scale"])}, {cxx_str(c["axis"])}, '
+                 f'{cxx_num(c["figsize"][0])}, {cxx_num(c["figsize"][1])}, '
+                 f'{cxx_num(c["vmin"])}, {cxx_num(c["vmax"])}, {cxx_vec(c["fixed"], cxx_num)}, '
+                 f'{cxx_vec(c["major"], cxx_num)}, {cxx_vec(c["major_labels"], cxx_str)}, '
+                 f'{cxx_str(c["offset"])}, '
+                 f'{cxx_vec(c["minor"], cxx_num)}, {cxx_vec(c["minor_labels"], cxx_str)}}},')
+    L.append("};\n")
+
+    L.append("struct SingularLimitsCase { std::string kind; double vmin; double vmax; "
+             "double lo; double hi; };")
+    L.append("inline const std::vector<SingularLimitsCase> singular_limits = {")
+    for c in data["singular_limits"]:
+        L.append(f'    {{{cxx_str(c["kind"])}, {cxx_num(c["vmin"])}, {cxx_num(c["vmax"])}, '
+                 f'{cxx_num(c["lo"])}, {cxx_num(c["hi"])}}},')
+    L.append("};\n")
+
     L += ["} // namespace fixtures", "// clang-format on", ""]
     (HERE / "fixtures.inc").write_text("\n".join(L), encoding="utf-8")
 
@@ -524,10 +675,23 @@ if __name__ == "__main__":
         "date_ticks": date_ticks(),
         "annotate_arrows": annotate_arrows(),
         "path_simplify": path_simplify(),
+        "axis_pipeline": axis_pipeline(),
+        "singular_limits": singular_limits(),
     }
+    data = stable(data)
     for name, cases in data.items():
         (HERE / f"{name}.json").write_text(json.dumps({**META, "cases": cases}, indent=1),
                                            encoding="utf-8")
         print(f"{name}.json: {len(cases)} cases")
     emit_inc(data)
     print("fixtures.inc written")
+
+    figures = {"view_limits": figure_cases.view_limits(),
+               "figure_texts": figure_cases.figure_texts(),
+               "contours": figure_cases.contours(),
+               "rc_values": figure_cases.rc_values(),
+               "math_boxes": figure_cases.math_boxes()}
+    (HERE / "figures.json").write_text(json.dumps({**META, **figures}, indent=1),
+                                       encoding="utf-8")
+    figure_cases.emit(HERE / "figures.inc", figures, cxx_str)
+    print("figures.json, figures.inc written")

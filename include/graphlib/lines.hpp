@@ -65,6 +65,9 @@ private:
     // transform for reference lines/spans.
     bool x_axes_fraction = false;
     bool y_axes_fraction = false;
+    // Stands in for an mpl LineCollection (hlines/vlines/error bars), which
+    // legend(loc="best") does not avoid.
+    bool line_collection = false;
 };
 
 namespace detail {

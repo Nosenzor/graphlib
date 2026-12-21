@@ -33,11 +33,14 @@ private:
 /// gray, jet, tab10, tab20. Throws graphlib::ValueError for unknown names.
 const Colormap& get_cmap(std::string_view name);
 
-/// Linear data->[0,1] normalization (no clipping, like mpl's default).
+/// Linear data->[0,1] normalization (no clipping, like mpl's default). An empty
+/// range (vmin == vmax) maps everything to 0.
 struct Normalize {
     double vmin = 0.0;
     double vmax = 1.0;
-    [[nodiscard]] double operator()(double v) const { return (v - vmin) / (vmax - vmin); }
+    [[nodiscard]] double operator()(double v) const {
+        return vmin == vmax ? 0.0 : (v - vmin) / (vmax - vmin);
+    }
 };
 
 /// Logarithmic normalization (mirrors matplotlib.colors.LogNorm).

@@ -6,6 +6,7 @@
 // lands exactly where the other backends put it.
 #include "graphlib/backend/pdf.hpp"
 
+#include <algorithm>
 #include <cmath>
 #include <cstddef>
 #include <cstdlib>
@@ -20,11 +21,11 @@ extern "C" unsigned char* stbi_zlib_compress(unsigned char* data, int data_len, 
                                              int quality);
 
 #include "../../core/fmt.hpp"
-#include "core/path_simplify.hpp"
+#include "core/path_converters.hpp"
 #include "graphlib/errors.hpp"
-#include "graphlib/rc.hpp"
 #include "text/font_manager.hpp"
 #include "text/mathtext.hpp"
+#include "text/text_layout.hpp"
 
 // Embedded by cmake/EmbedResource.cmake from third_party/fonts/.
 extern const unsigned char graphlib_font_dejavu_sans[];
@@ -74,6 +75,14 @@ std::string hex4(unsigned v) {
     s[2] = digits[(v >> 4) & 0xF];
     s[3] = digits[v & 0xF];
     return s;
+}
+
+std::string utf16be_hex(char32_t cp) {
+    if (cp <= 0xFFFF) {
+        return hex4(static_cast<unsigned>(cp));
+    }
+    const unsigned v = static_cast<unsigned>(cp) - 0x10000; // surrogate pair
+    return hex4(0xD800 + (v >> 10)) + hex4(0xDC00 + (v & 0x3FF));
 }
 
 } // namespace
@@ -191,6 +200,11 @@ void PdfRenderer::draw_path(const GraphicsContext& gc, const Path& path, const A
     if (!fill && !stroke) {
         return;
     }
+    const Path device = detail::device_path(
+        path, transform, {.width = width_, .height = height_, .stroke_only = !fill});
+    if (device.empty()) { // nothing finite, or entirely off-page
+        return;
+    }
     content_ += "q\n";
     if (gc.clip_rect) {
         const Bbox& r = *gc.clip_rect;
@@ -199,38 +213,26 @@ void PdfRenderer::draw_path(const GraphicsContext& gc, const Path& path, const A
     }
     content_ += set_color_ops(gc, face);
 
-    // mpl backends simplify unfilled stroke paths in display space
-    // (rc path.simplify / path.simplify_threshold; Path.should_simplify gate).
-    Path simplified_storage;
-    const Path* src = &path;
-    Affine2D tf = transform;
-    if ((!face || face->a <= 0.0) && detail::should_simplify(path)) {
-        simplified_storage = detail::simplify_path(path.transformed(transform),
-                                                   rc().number("path.simplify_threshold"));
-        src = &simplified_storage;
-        tf = Affine2D::identity();
-    }
-
-    const auto verts = src->vertices();
+    const auto verts = device.vertices();
     Point cur{0, 0};
     size_t i = 0;
     while (i < verts.size()) {
-        switch (src->code_at(i)) {
+        switch (device.code_at(i)) {
         case PathCode::moveto: {
-            cur = tf.apply(verts[i]);
+            cur = verts[i];
             content_ += num(cur.x) + " " + num(cur.y) + " m\n";
             i += 1;
             break;
         }
         case PathCode::lineto: {
-            cur = tf.apply(verts[i]);
+            cur = verts[i];
             content_ += num(cur.x) + " " + num(cur.y) + " l\n";
             i += 1;
             break;
         }
         case PathCode::curve3: { // PDF has no quadratics: elevate to cubic
-            const Point q = tf.apply(verts[i]);
-            const Point p1 = tf.apply(verts[i + 1]);
+            const Point q = verts[i];
+            const Point p1 = verts[i + 1];
             const Point c1{cur.x + 2.0 / 3.0 * (q.x - cur.x), cur.y + 2.0 / 3.0 * (q.y - cur.y)};
             const Point c2{p1.x + 2.0 / 3.0 * (q.x - p1.x), p1.y + 2.0 / 3.0 * (q.y - p1.y)};
             content_ += num(c1.x) + " " + num(c1.y) + " " + num(c2.x) + " " + num(c2.y) + " " +
@@ -240,9 +242,9 @@ void PdfRenderer::draw_path(const GraphicsContext& gc, const Path& path, const A
             break;
         }
         case PathCode::curve4: {
-            const Point c1 = tf.apply(verts[i]);
-            const Point c2 = tf.apply(verts[i + 1]);
-            const Point p1 = tf.apply(verts[i + 2]);
+            const Point c1 = verts[i];
+            const Point c2 = verts[i + 1];
+            const Point p1 = verts[i + 2];
             content_ += num(c1.x) + " " + num(c1.y) + " " + num(c2.x) + " " + num(c2.y) + " " +
                         num(p1.x) + " " + num(p1.y) + " c\n";
             cur = p1;
@@ -270,40 +272,15 @@ void PdfRenderer::draw_path(const GraphicsContext& gc, const Path& path, const A
 
 void PdfRenderer::draw_text(const GraphicsContext& gc, Point pos, std::string_view text,
                             const FontProperties& font, double angle_deg, HAlign ha, VAlign va) {
-    if (text.empty()) {
+    if (text.empty() || !std::isfinite(pos.x) || !std::isfinite(pos.y)) {
         return;
     }
-    if (detail::contains_math(text)) { // formulas stay outlines (D20)
-        Renderer::draw_text(gc, pos, text, font, angle_deg, ha, va);
-        return;
-    }
-    const auto& fm = detail::FontManager::instance();
     const double em = points_to_pixels(font.size_pt);
-    const detail::TextExtent ext = fm.text_extent(text, em, font.bold);
-    const double asc = fm.ascent(em, font.bold);
-    const double desc = fm.descent(em, font.bold);
-
-    // Anchor offsets in the unrotated frame — same math as Renderer::draw_text.
-    double dx = 0.0;
-    if (ha == HAlign::center) {
-        dx = -ext.width / 2.0;
-    } else if (ha == HAlign::right) {
-        dx = -ext.width;
-    }
-    double dy = 0.0;
-    switch (va) {
-    case VAlign::top:
-        dy = -asc;
-        break;
-    case VAlign::center:
-        dy = -(asc - desc) / 2.0;
-        break;
-    case VAlign::bottom:
-        dy = ext.height - asc;
-        break;
-    case VAlign::baseline:
-        dy = 0.0;
-        break;
+    const detail::TextLayout layout = detail::layout_text(text, em, font.bold, ha, va, angle_deg);
+    if (std::any_of(layout.lines.begin(), layout.lines.end(),
+                    [](const auto& line) { return detail::contains_math(line.text); })) {
+        Renderer::draw_text(gc, pos, text, font, angle_deg, ha, va); // outlines (D20)
+        return;
     }
 
     FontSlot& slot = slot_for(font.bold, font.italic);
@@ -323,21 +300,12 @@ void PdfRenderer::draw_text(const GraphicsContext& gc, Point pos, std::string_vi
     const double c = std::cos(t);
     const double s = std::sin(t);
 
-    size_t line_start = 0;
-    int line_no = 0;
-    for (size_t p = 0; p <= text.size(); ++p) {
-        if (p != text.size() && text[p] != '\n') {
-            continue;
-        }
-        const std::string_view line = text.substr(line_start, p - line_start);
-        // Line origin in the rotated frame, then to page space about the anchor.
-        const double lx = dx;
-        const double ly = dy - line_no * 1.2 * em; // mpl line spacing
+    for (const auto& [line, lx, ly] : layout.lines) { // origins in the rotated frame
         const double px = pos.x + c * lx - s * ly;
         const double py = pos.y + s * lx + c * ly;
         content_ += num(c, 4) + " " + num(s, 4) + " " + num(-s, 4) + " " + num(c, 4) + " " +
                     num(px) + " " + num(py) + " Tm\n[<";
-        const auto cps = detail::decode_utf8(line);
+        const auto cps = detail::decode_utf8(detail::unescape_dollars(line));
         std::string tj;
         for (size_t k = 0; k < cps.size(); ++k) {
             const int gid = stbtt_FindGlyphIndex(&slot.info, static_cast<int>(cps[k]));
@@ -352,10 +320,6 @@ void PdfRenderer::draw_text(const GraphicsContext& gc, Point pos, std::string_vi
             }
         }
         content_ += tj + ">] TJ\n";
-        if (p != text.size()) {
-            ++line_no;
-            line_start = p + 1;
-        }
     }
     content_ += "ET\nQ\n";
 }
@@ -363,9 +327,10 @@ void PdfRenderer::draw_text(const GraphicsContext& gc, Point pos, std::string_vi
 void PdfRenderer::draw_image(const GraphicsContext& gc, const Bbox& dest, const ImageBuffer& image,
                              Interp interpolation, const std::optional<Affine2D>& transform) {
     if (transform) {
-        throw ValueError("draw_image: affine image transforms are reserved post-1.0");
+        throw ValueError("draw_image: affine image transforms are not supported");
     }
-    if (image.width <= 0 || image.height <= 0) {
+    if (image.width <= 0 || image.height <= 0 || !std::isfinite(dest.width()) ||
+        !std::isfinite(dest.height())) {
         return;
     }
     PdfImage img;
@@ -465,13 +430,22 @@ std::string PdfRenderer::finalize() const {
             "/CIDInit /ProcSet findresource begin\n12 dict begin\nbegincmap\n"
             "/CIDSystemInfo << /Registry (Adobe) /Ordering (UCS) /Supplement 0 >> def\n"
             "/CMapName /Adobe-Identity-UCS def\n/CMapType 2 def\n"
-            "1 begincodespacerange\n<0000> <FFFF>\nendcodespacerange\n" +
-            std::to_string(f->used_gids.size()) + " beginbfchar\n";
+            "1 begincodespacerange\n<0000> <FFFF>\nendcodespacerange\n";
+        // At most 100 mappings per bfchar block (Adobe Technical Note #5014).
+        size_t left = f->used_gids.size();
+        size_t in_block = 0;
         for (const auto& [gid, cp] : f->used_gids) {
-            cmap += "<" + hex4(static_cast<unsigned>(gid)) + "> <" +
-                    hex4(static_cast<unsigned>(cp)) + ">\n"; // BMP only (DejaVu)
+            if (in_block == 0) {
+                in_block = std::min<size_t>(left, 100);
+                left -= in_block;
+                cmap += std::to_string(in_block) + " beginbfchar\n";
+            }
+            cmap += "<" + hex4(static_cast<unsigned>(gid)) + "> <" + utf16be_hex(cp) + ">\n";
+            if (--in_block == 0) {
+                cmap += "endbfchar\n";
+            }
         }
-        cmap += "endbfchar\nendcmap\nCMapName currentdict /CMap defineresource pop\nend\nend\n";
+        cmap += "endcmap\nCMapName currentdict /CMap defineresource pop\nend\nend\n";
         objs.push_back(stream_obj("", cmap));
     }
 

@@ -2,6 +2,7 @@
 
 #include <cmath>
 
+#include "graphlib/figure.hpp"
 #include "graphlib/ticker.hpp"
 
 #include "fixtures/fixtures.inc"
@@ -62,4 +63,44 @@ TEST_CASE("FixedLocator and NullLocator", "[ticker]") {
     CHECK(fixed.tick_values(0, 10) == std::vector<double>{1.0, 2.0, 3.0});
     const NullLocator null;
     CHECK(null.tick_values(0, 10).empty());
+}
+
+TEST_CASE("visible ticks and labels match the matplotlib oracle, all scales", "[ticker]") {
+    for (const auto& c : fixtures::axis_pipeline) {
+        INFO(c.scale << " " << c.axis << " [" << c.vmin << ", " << c.vmax << "] on " << c.w << "x"
+                     << c.h << " in");
+        Figure fig({.figsize = std::array<double, 2>{c.w, c.h}});
+        Axes& ax = fig.add_subplot();
+        const bool is_x = c.axis == "x";
+        if (c.scale == "log") {
+            is_x ? ax.set_xscale("log") : ax.set_yscale("log");
+        } else if (c.scale == "date") {
+            ax.xaxis_date();
+        } else {
+            ax.minorticks_on(); // before set_ticks: the minor locator must follow
+        }
+        if (!c.fixed.empty()) {
+            is_x ? ax.set_xticks(c.fixed) : ax.set_yticks(c.fixed);
+        }
+        is_x ? ax.set_xlim(c.vmin, c.vmax) : ax.set_ylim(c.vmin, c.vmax);
+
+        const Axis& axis = is_x ? ax.xaxis() : ax.yaxis();
+        const double span = std::abs(c.vmax - c.vmin);
+        const auto check_locs = [&](const std::vector<double>& got,
+                                    const std::vector<double>& want) {
+            REQUIRE(got.size() == want.size());
+            for (size_t i = 0; i < got.size(); ++i) {
+                INFO("tick " << i << ": got " << got[i] << " expected " << want[i]);
+                CHECK(std::abs(got[i] - want[i]) <=
+                      1e-9 * (c.scale == "log" ? std::abs(want[i]) : 1e3 * span));
+            }
+        };
+        const std::vector<double> minor = axis.compute_minor_ticks(ax); // needs no major pass
+        const Axis::TickData major = axis.compute_ticks(ax);
+        check_locs(major.locs, c.major);
+        CHECK(major.labels == c.major_labels);
+        CHECK(major.offset_text == c.offset);
+        check_locs(minor, c.minor);
+        CHECK(axis.minor_tick_labels(ax, minor) == c.minor_labels);
+    }
 }

@@ -17,6 +17,7 @@
 #include "graphlib/util.hpp"
 
 #include "conformance_scene.hpp"
+#include "harness.hpp"
 
 using namespace graphlib;
 namespace fs = std::filesystem;
@@ -38,6 +39,7 @@ Image render(const Figure& fig, double dpi) {
 }
 
 double rms(const Image& a, const Image& b) {
+    REQUIRE(a.rgba.size() == b.rgba.size()); // check_png reports size mismatches itself
     double sum = 0.0;
     for (size_t i = 0; i < a.rgba.size(); ++i) {
         const double d = static_cast<double>(a.rgba[i]) - static_cast<double>(b.rgba[i]);
@@ -53,10 +55,8 @@ void write_png(const fs::path& p, const Image& im) {
 
 void check_png(const std::string& name, const Figure& fig, double tol = 1.0, double dpi = 100.0) {
     const Image got = render(fig, dpi);
-    const fs::path baseline =
-        fs::path(GRAPHLIB_TESTS_DIR) / "image" / "baselines" / "png" / (name + ".png");
-
-    if (std::getenv("GRAPHLIB_UPDATE_BASELINES") != nullptr) {
+    const fs::path baseline = test::baseline_path(name, "png");
+    if (test::update_mode()) {
         write_png(baseline, got);
         WARN("baseline updated: " << baseline.string());
         return;
@@ -66,17 +66,21 @@ void check_png(const std::string& name, const Figure& fig, double tol = 1.0, dou
     int comp = 0;
     unsigned char* data = stbi_load(baseline.string().c_str(), &w, &h, &comp, 4);
     if (data == nullptr) {
-        FAIL("missing baseline " << baseline.string()
-                                 << " — run: cmake --build --preset dev --target update-baselines");
+        test::fail_missing_baseline(baseline);
     }
     Image expected{w, h, {data, data + static_cast<size_t>(w) * static_cast<size_t>(h) * 4}};
     stbi_image_free(data);
 
-    REQUIRE(got.w == expected.w);
-    REQUIRE(got.h == expected.h);
+    const fs::path dir = test::failure_dir(name);
+    if (got.w != expected.w || got.h != expected.h) {
+        write_png(dir / "got.png", got);
+        write_png(dir / "expected.png", expected);
+        FAIL("PNG size " << got.w << "x" << got.h << " != baseline " << expected.w << "x"
+                         << expected.h << " for '" << name << "' — inspect "
+                         << fs::absolute(dir).string());
+    }
     const double err = rms(got, expected);
     if (err > tol) {
-        const fs::path dir = fs::path("image_failures") / name;
         write_png(dir / "got.png", got);
         write_png(dir / "expected.png", expected);
         Image diff = got;
@@ -188,7 +192,7 @@ TEST_CASE("png golden: fields scene (contourf, pcolormesh, colorbar, scatter c=)
     std::vector<double> z;
     for (const double yy : gy) {
         for (const double xx : gx) {
-            z.push_back(xx * xx - yy * yy); // saddle: exercises cases 5/10
+            z.push_back(xx * xx - yy * yy); // saddle point (its ambiguous cells: test_contour.cpp)
         }
     }
     grid[0][0]->contourf(gx, gy, z);
@@ -207,6 +211,40 @@ TEST_CASE("png golden: fields scene (contourf, pcolormesh, colorbar, scatter c=)
     grid[0][1]->set_title("mesh");
     fig.colorbar(mesh, {.label = "level"});
     check_png("fields_scene", fig);
+}
+
+TEST_CASE("png golden: one panel per plot kind", "[golden][png]") {
+    Figure fig{{.figsize = {{9.0, 6.0}}}};
+    auto grid = fig.subplots(2, 3);
+    const double nan = std::nan("");
+    const std::vector<double> x{0, 1, 2, 3, 4};
+    const std::vector<double> y{1, 3, 2, 5, 4};
+
+    grid[0][0]->bar(x, std::vector<double>{1, 10, 100, 50, 5}, {.label = "log bars"});
+    grid[0][0]->set_yscale("log");
+    grid[0][0]->legend({.loc = "upper left"});
+    grid[0][0]->set_title("bar");
+
+    grid[0][1]->hist(std::vector<double>{1, 2, 2, 3, 3, 3, 4, 4, 5, 9}, {.bins = 8});
+    grid[0][1]->set_title("hist");
+
+    const std::vector<double> err{0.5, 0.2, 0.4, 0.3, 0.6};
+    grid[0][2]->errorbar(x, y, {.yerr = err, .capsize = 4.0});
+    grid[0][2]->set_title("errorbar");
+
+    grid[1][0]->fill_between(x, std::vector<double>{1, 2, nan, 3, 4}, {}, {.alpha = 0.4});
+    grid[1][0]->step(x, y);
+    grid[1][0]->set_title("fill_between, step");
+
+    grid[1][1]->pie(std::vector<double>{3, 2, 1}, {.labels = {"three", "two", "one"}});
+    grid[1][1]->set_title("pie");
+
+    grid[1][2]->barh(x, y, {.color = "tab:green"});
+    grid[1][2]->axvspan(1.0, 2.0, {.color = "tab:orange", .alpha = 0.3});
+    grid[1][2]->set_title("barh, axvspan");
+
+    fig.tight_layout();
+    check_png("plots_panel", fig);
 }
 
 TEST_CASE("png: transparent render has transparent corners", "[png]") {

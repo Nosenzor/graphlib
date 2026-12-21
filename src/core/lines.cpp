@@ -4,6 +4,7 @@
 #include <cctype>
 #include <string>
 
+#include "core/color_mapping.hpp"
 #include "graphlib/axes.hpp"
 #include "graphlib/backend/renderer.hpp"
 #include "graphlib/errors.hpp"
@@ -94,13 +95,10 @@ void Line2D::draw(Renderer& renderer) {
                             : axes->trans_data(canvas);
 
     GraphicsContext gc;
-    gc.color = color;
-    if (alpha) {
-        gc.color.a = *alpha;
-    }
+    gc.color = detail::with_alpha(color, alpha);
     gc.linewidth = linewidth;
     gc.dashes = linestyle.dash_pattern(linewidth);
-    gc.capstyle = linestyle.default_capstyle();
+    gc.capstyle = line_collection ? CapStyle::butt : linestyle.default_capstyle();
     gc.joinstyle = JoinStyle::round; // rc lines.solid_joinstyle / dash_joinstyle
     gc.clip_rect = axes->bbox_pixels(canvas);
 
@@ -135,9 +133,7 @@ void Line2D::draw(Renderer& renderer) {
         }
         path = Path::line(sx, sy);
     }
-    if (axes->nonlinear_scale()) { // log axes: pre-map, the affine is scale-space
-        path = path.mapped([this](Point p) { return axes->scale_point(p); });
-    }
+    path = axes->scale_path(std::move(path), x_axes_fraction, y_axes_fraction);
 
     renderer.open_group("line2d");
     if (linestyle.drawn()) {
@@ -148,19 +144,17 @@ void Line2D::draw(Renderer& renderer) {
         mgc.dashes = {};
         mgc.capstyle = CapStyle::butt;
         mgc.linewidth = markeredgewidth;
-        mgc.color = markeredgecolor;
-        if (alpha) {
-            mgc.color.a = *alpha;
-        }
+        mgc.color = detail::with_alpha(markeredgecolor, alpha);
         std::optional<Color> face;
         if (marker->filled) {
-            face = markerfacecolor;
-            if (alpha) {
-                face->a = *alpha;
-            }
+            face = detail::with_alpha(markerfacecolor, alpha);
         }
         const double s = renderer.points_to_pixels(markersize);
-        renderer.draw_markers(mgc, marker->path, Affine2D::scaling(s, s), path, tf, face);
+        if (drawstyle != DrawStyle::normal) { // markers sit on the data, not on the stairs
+            path = axes->scale_path(Path::line(xdata, ydata), x_axes_fraction, y_axes_fraction);
+        }
+        const Affine2D marker_tf = marker->prepare(mgc, s);
+        renderer.draw_markers(mgc, marker->path, marker_tf, path, tf, face);
     }
     renderer.close_group();
 }

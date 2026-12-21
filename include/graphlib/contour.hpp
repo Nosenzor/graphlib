@@ -43,14 +43,26 @@ public:
     [[nodiscard]] Bbox data_extents() const;
 
 private:
-    [[nodiscard]] size_t cols() const { return x.size(); }
-    [[nodiscard]] size_t rows() const { return y.size(); }
-    [[nodiscard]] double at(size_t r, size_t c) const { return z[r * cols() + c]; }
-    /// Iso-lines for one level: marching-squares segments (MOVETO pairs).
-    [[nodiscard]] Path level_lines(double level) const;
-    /// Filled region {z >= level}: per-cell boundary-walk polygons. Bands are
-    /// painted by stacking these fills ascending (painter's algorithm).
-    [[nodiscard]] Path threshold_fill(double level) const;
+    friend class Axes;  // builds it
+    double zmin_ = 0.0; // finite data range
+    double zmax_ = 0.0;
 };
+
+namespace detail {
+/// Regular grid view used by the contour extraction: z is rows x cols,
+/// row-major; non-finite samples are masked.
+struct ContourGrid {
+    std::span<const double> x;
+    std::span<const double> y;
+    std::span<const double> z;
+};
+/// Iso-lines at `level`: joined polylines, closed where they do not reach the
+/// domain edge.
+[[nodiscard]] Path contour_lines(const ContourGrid& grid, double level);
+/// Outline of the region lower < z <= upper, holes wound the other way.
+[[nodiscard]] Path contour_band(const ContourGrid& grid, double lower, double upper);
+/// Port of ContourSet._autolev for the default level count.
+[[nodiscard]] std::vector<double> auto_contour_levels(double zmin, double zmax);
+} // namespace detail
 
 } // namespace graphlib

@@ -19,24 +19,24 @@ Path Path::line(std::span<const double> x, std::span<const double> y) {
     }
     Path p;
     p.vertices_.reserve(x.size());
-    bool has_nan = false;
+    bool has_gap = false;
     for (size_t i = 0; i < x.size(); ++i) {
-        if (std::isnan(x[i]) || std::isnan(y[i])) {
-            has_nan = true;
+        if (!std::isfinite(x[i]) || !std::isfinite(y[i])) {
+            has_gap = true;
             break;
         }
     }
-    if (!has_nan) {
+    if (!has_gap) {
         for (size_t i = 0; i < x.size(); ++i) {
             p.vertices_.push_back({x[i], y[i]});
         }
         return p; // implicit polyline, no codes
     }
-    // NaN present: build explicit codes, restarting a subpath after each gap.
+    // Non-finite samples: build explicit codes, restarting a subpath after each gap.
     p.codes_.reserve(x.size());
     bool pen_up = true;
     for (size_t i = 0; i < x.size(); ++i) {
-        if (std::isnan(x[i]) || std::isnan(y[i])) {
+        if (!std::isfinite(x[i]) || !std::isfinite(y[i])) {
             pen_up = true;
             continue;
         }

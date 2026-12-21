@@ -1,6 +1,6 @@
 #pragma once
 // Mirrors matplotlib.animation.FuncAnimation — the live-window subset.
-// Frames redraw fully (blitting is a v0.7 perf topic, deviation D15).
+// Every frame redraws the whole figure (no blitting, deviation D15).
 #include <functional>
 
 #include "graphlib/backend/interactive.hpp"

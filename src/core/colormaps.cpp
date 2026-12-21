@@ -72,6 +72,9 @@ double LogNorm::operator()(double v) const {
     if (v <= 0.0 || vmin <= 0.0 || vmax <= 0.0) {
         return std::nan(""); // maps to the 'bad' color, like mpl masked values
     }
+    if (vmin == vmax) {
+        return 0.0;
+    }
     return std::log10(v / vmin) / std::log10(vmax / vmin);
 }
 

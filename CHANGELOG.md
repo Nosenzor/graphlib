@@ -1,11 +1,72 @@
 # Changelog
 
 All notable changes to graphlib. Format: [Keep a Changelog](https://keepachangelog.com/),
-versions per [ROADMAP.md](ROADMAP.md). Pre-1.0: breaking changes allowed, always noted here.
+[semantic versioning](https://semver.org/) since 1.0.0. The 0.x releases could break the API; those
+changes are noted here.
 
 ## [Unreleased]
 
-## [1.0.1] — 2026-07-26 — packaging
+Rendering fixes from an audit against matplotlib 3.10.8. Most figures change slightly: every golden
+baseline, the gallery and the conformance figures were regenerated. No API was removed.
+
+### Fixed
+- **Titles, labels and ticks** sit where matplotlib puts them. Titles were too far from the axes, and
+  tick and axis labels ignored the real extent of the text. The layout code is now a port of
+  matplotlib's (`Text._get_layout`, title and label placement, `rotation_mode='default'`).
+- `tight_layout` is a port of matplotlib's algorithm (margins and gaps from the whole grid); it
+  accounts for twins, colorbars, suptitle and shared axes.
+- Legend: rounded frame, spacing, handle shapes and the 'best' location match; artists come first,
+  then bar/errorbar containers; labels starting with `_` are skipped. A legend without entries warns
+  and draws an empty frame.
+- Error bars, `hlines` and `vlines` end at their value (butt caps). `pie` hides the frame and the
+  ticks, but keeps the axis labels. A colorbar has the alpha of its image and never a grid.
+- `tick_right` and `tick_top` no longer move the axis label; `Axis::set_label_position` does.
+- Autoscaling: margins and extreme ranges on log axes, sticky edges, shared and twin axes, empty, NaN and infinite data.
+- Shared axes also share their locators, formatters and `bar` categories; tick labels stay with their
+  location when the ticks change; the aspect of twinned axes changes the limits, not the box.
+- `contour`/`contourf` trace the same lines and bands as contourpy, including saddles; semi-transparent
+  bands no longer stack; negative levels are dashed when one color is used.
+- Colors: `CN` follows rc `axes.prop_cycle`; bars, fills and `scatter` have their own cycle;
+  `is_color_like` rejects grays outside 0..1; `alpha` on `"none"` stays invisible.
+- `log` axes: tick label selection and mathtext labels, bars and fills down to the axis edge.
+- Dates: sub-day rounding, single-date limits, rejection of years outside 1..9999.
+- Mathtext: roots scale instead of stretching, large operators and limits have matplotlib's size,
+  `\mathrm`, `\mathbf` and `\mathit` parse their argument as math, a lone `$` is plain text, a script
+  needs no nucleus (`m$^2$`), and a missing argument raises `ValueError`.
+- `imshow` with `bilinear` interpolates the data, not the colors, when enlarged; image pixels line up
+  and follow log axes.
+- PNG: lines, markers and spines snap to the pixel grid like matplotlib's; translucent edges on a
+  transparent canvas keep their color; `pcolormesh` shows no seams.
+- NaN and infinite coordinates no longer reach SVG/PDF output; huge ones are clipped for lines and
+  markers, and no longer hang the PNG backend.
+- PNG files state their resolution (`pHYs`).
+- Styles: `style::use` overlays the current settings and only `"default"` resets them; an axes keeps
+  the style it was created under; the `ggplot` sheet matches. Bad rc values raise `ValueError` instead
+  of crashing later.
+- `savefig` reports write errors, appends `.png` when there is no extension, and restores the figure
+  after a failed transparent save. Invalid figure sizes, grids and dpi raise `ValueError`.
+- `annotate` checks its options at the call, and `alpha` outside 0..1 is refused everywhere;
+  the `alpha` of its box replaces that of the colors.
+- `hist` ignores NaN; negative error bars, bad pie sizes and similar input raise `ValueError`.
+- A `Figure` can be moved. Closing one closes its window first (use after free), also from an event
+  handler; exceptions from handlers no longer unwind through GLFW.
+- Windows: `plt::pause` lasts the time asked for even when events arrive; a window the user closed
+  stays closed; resizing updates `figsize`; twinned axes pan and zoom together; `q` emits
+  `close_event`.
+- SVG and PDF bytes no longer depend on fused multiply-add (`-ffp-contract=off`).
+
+### Added
+- pyplot: `subplots`, `subplot`, `sca`, `clf`, `cla`, `twinx`, `twiny`, `colorbar`, `suptitle`,
+  `xscale`, `yscale`, `xticks`, `yticks`, `minorticks_on`, `tight_layout`, `close()`.
+- `Figure::sca`, `Figure::clear`, `Axes::clear`; `gca()` returns the axes activated last.
+- `TextOpts::rotation_mode`, `VAlign::center_baseline`, `GraphicsContext::snap`,
+  `AggRenderer::set_canvas_size`, `Annotation::patch_defaults`,
+  `Axis::set_label_position`.
+- Tests: 222 cases (was 103), among them whole figures compared with matplotlib: limits, the
+  position of every text, contour segments, every rc key under every style, mathtext boxes.
+- `tools/requirements-oracle.txt` pins the versions the fixtures come from.
+
+## [1.0.1] — 2026-07-29 — packaging
 
 Packaging only: no API change, no rendering change (the golden baselines are untouched).
 
@@ -20,10 +81,12 @@ Packaging only: no API change, no rendering change (the golden baselines are unt
   file installed, copyright bundling AGG 2.4 and the DejaVu fonts, license expression
   covering the installed artifact, and a 3-OS CI job that builds the recipe against the
   checkout under test.
-- graphlib's own repository is a consumable vcpkg **git registry** (`ports/` + `versions/`),
-  see README.
 - Plan and gating analysis for the curated-registry submission:
   docs/decisions/VCPKG-SUBMISSION-PLAN.md.
+
+Added on `main` right after the tag, so not in the 1.0.1 tarball: the repository is itself a
+consumable vcpkg **git registry** (`ports/` + `versions/`, usable from commit `9e83fd2` on), which
+serves this version — see README.
 
 ## [1.0.0] — 2026-07-18 — "Parity Core"
 

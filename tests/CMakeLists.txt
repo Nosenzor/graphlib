@@ -13,19 +13,26 @@ add_executable(graphlib_tests
     image/svg_golden.cpp
     unit/test_annotate.cpp
     unit/test_axes.cpp
+    unit/test_backends.cpp
     unit/test_color.cpp
     unit/test_events_nav.cpp
     unit/test_colormaps.cpp
+    unit/test_contour.cpp
     unit/test_dates.cpp
+    unit/test_figure_oracle.cpp
     unit/test_fills_spans.cpp
     unit/test_imshow.cpp
+    unit/test_layout.cpp
     unit/test_log_minor.cpp
     unit/test_mathtext.cpp
     unit/test_offset_formatter.cpp
     unit/test_patches_bar.cpp
     unit/test_path.cpp
     unit/test_path_simplify.cpp
+    unit/test_plots.cpp
+    unit/test_pyplot.cpp
     unit/test_rc.cpp
+    unit/test_savefig.cpp
     unit/test_scatter_legend.cpp
     unit/test_text_metrics.cpp
     unit/test_ticker.cpp
@@ -58,8 +65,19 @@ add_custom_target(update-baselines
     COMMAND ${CMAKE_COMMAND} -E env GRAPHLIB_UPDATE_BASELINES=1
             $<TARGET_FILE:graphlib_tests> "[golden]"
     WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}
-    COMMENT "Regenerating golden SVG baselines")
+    COMMENT "Regenerating golden baselines (svg, png, pdf)")
 
 list(APPEND CMAKE_MODULE_PATH ${Catch2_SOURCE_DIR}/extras)
 include(Catch)
-catch_discover_tests(graphlib_tests)
+# Two disjoint sets, so `ctest -R unit` / `-R image` select what they say; the
+# labels (`-L unit` / `-L image`) do the same whatever the test names contain.
+# (No space after the colon: CMake strips trailing blanks from -D values.)
+# Goldens keep the word "golden" in their names: `ctest -R golden`.
+catch_discover_tests(graphlib_tests
+    TEST_SPEC "~[golden]~[png]~[pdf]"
+    TEST_PREFIX "unit:"
+    PROPERTIES LABELS unit)
+catch_discover_tests(graphlib_tests
+    TEST_SPEC "[golden],[png],[pdf]"
+    TEST_PREFIX "image:"
+    PROPERTIES LABELS image)
