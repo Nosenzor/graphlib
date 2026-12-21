@@ -35,8 +35,10 @@ public:
 
     /// Composition, matplotlib's `A + B` semantics: apply *this* first, then `next`.
     [[nodiscard]] constexpr Affine2D then(const Affine2D& n) const {
-        return {n.m_[0] * m_[0] + n.m_[2] * m_[1], n.m_[1] * m_[0] + n.m_[3] * m_[1],
-                n.m_[0] * m_[2] + n.m_[2] * m_[3], n.m_[1] * m_[2] + n.m_[3] * m_[3],
+        return {n.m_[0] * m_[0] + n.m_[2] * m_[1],
+                n.m_[1] * m_[0] + n.m_[3] * m_[1],
+                n.m_[0] * m_[2] + n.m_[2] * m_[3],
+                n.m_[1] * m_[2] + n.m_[3] * m_[3],
                 n.m_[0] * m_[4] + n.m_[2] * m_[5] + n.m_[4],
                 n.m_[1] * m_[4] + n.m_[3] * m_[5] + n.m_[5]};
     }
@@ -61,7 +63,8 @@ private:
 class Bbox {
 public:
     Bbox(); // null bbox
-    constexpr Bbox(double x0, double y0, double x1, double y1) : x0_(x0), y0_(y0), x1_(x1), y1_(y1) {}
+    constexpr Bbox(double x0, double y0, double x1, double y1)
+        : x0_(x0), y0_(y0), x1_(x1), y1_(y1) {}
 
     [[nodiscard]] static Bbox null() { return {}; }
     [[nodiscard]] static constexpr Bbox unit() { return {0, 0, 1, 1}; }

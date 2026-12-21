@@ -77,7 +77,8 @@ Path Wedge::get_path() const {
     const double t2 = theta2 * std::numbers::pi / 180.0;
     p.move_to(center.x, center.y);
     p.line_to(center.x + r * std::cos(t1), center.y + r * std::sin(t1));
-    const int segments = std::max(1, static_cast<int>(std::ceil((t2 - t1) / (std::numbers::pi / 2))));
+    const int segments =
+        std::max(1, static_cast<int>(std::ceil((t2 - t1) / (std::numbers::pi / 2))));
     double a0 = t1;
     for (int s = 0; s < segments; ++s) {
         const double a1 = t1 + (t2 - t1) * (s + 1) / segments;

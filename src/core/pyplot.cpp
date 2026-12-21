@@ -47,7 +47,9 @@ Figure& gcf() {
     return *r.figures.at(r.current);
 }
 
-Axes& gca() { return gcf().gca(); }
+Axes& gca() {
+    return gcf().gca();
+}
 
 Line2D& plot(std::span<const double> x, std::span<const double> y, std::string_view fmt,
              const LineOpts& opts) {
@@ -75,14 +77,16 @@ PathCollection& scatter(std::span<const double> x, std::span<const double> y,
     return gca().scatter(x, y, opts);
 }
 
-Legend& legend(const LegendOpts& opts) { return gca().legend(opts); }
+Legend& legend(const LegendOpts& opts) {
+    return gca().legend(opts);
+}
 
 std::vector<Rectangle*> bar(std::span<const double> x, std::span<const double> height,
                             const BarOpts& opts) {
     return gca().bar(x, height, opts);
 }
-std::vector<Rectangle*> bar(const std::vector<std::string>& labels,
-                            std::span<const double> height, const BarOpts& opts) {
+std::vector<Rectangle*> bar(const std::vector<std::string>& labels, std::span<const double> height,
+                            const BarOpts& opts) {
     return gca().bar(labels, height, opts);
 }
 std::vector<Rectangle*> barh(std::span<const double> y, std::span<const double> width,
@@ -96,8 +100,7 @@ Polygon& fill_between(std::span<const double> x, std::span<const double> y1,
                       std::span<const double> y2, const FillOpts& opts) {
     return gca().fill_between(x, y1, y2, opts);
 }
-Polygon& fill_between(std::span<const double> x, std::span<const double> y1,
-                      const FillOpts& opts) {
+Polygon& fill_between(std::span<const double> x, std::span<const double> y1, const FillOpts& opts) {
     return gca().fill_between(x, y1, opts);
 }
 Line2D& step(std::span<const double> x, std::span<const double> y, std::string_view fmt,
@@ -136,8 +139,8 @@ QuadMesh& pcolormesh(std::span<const double> x_edges, std::span<const double> y_
                      std::span<const double> values, const PcolorOpts& opts) {
     return gca().pcolormesh(x_edges, y_edges, values, opts);
 }
-ContourSet& contour(std::span<const double> x, std::span<const double> y,
-                    std::span<const double> z, const ContourOpts& opts) {
+ContourSet& contour(std::span<const double> x, std::span<const double> y, std::span<const double> z,
+                    const ContourOpts& opts) {
     return gca().contour(x, y, z, opts);
 }
 ContourSet& contourf(std::span<const double> x, std::span<const double> y,
@@ -145,12 +148,24 @@ ContourSet& contourf(std::span<const double> x, std::span<const double> y,
     return gca().contourf(x, y, z, opts);
 }
 
-void title(std::string t) { gca().set_title(std::move(t)); }
-void xlabel(std::string t) { gca().set_xlabel(std::move(t)); }
-void ylabel(std::string t) { gca().set_ylabel(std::move(t)); }
-void xlim(double left, double right) { gca().set_xlim(left, right); }
-void ylim(double bottom, double top) { gca().set_ylim(bottom, top); }
-void grid(bool on) { gca().grid(on); }
+void title(std::string t) {
+    gca().set_title(std::move(t));
+}
+void xlabel(std::string t) {
+    gca().set_xlabel(std::move(t));
+}
+void ylabel(std::string t) {
+    gca().set_ylabel(std::move(t));
+}
+void xlim(double left, double right) {
+    gca().set_xlim(left, right);
+}
+void ylim(double bottom, double top) {
+    gca().set_ylim(bottom, top);
+}
+void grid(bool on) {
+    gca().grid(on);
+}
 
 void savefig(const std::filesystem::path& filename, const SaveOpts& opts) {
     gcf().savefig(filename, opts);
@@ -166,9 +181,13 @@ std::vector<Figure*> all_figures() {
 }
 } // namespace
 
-void show() { backend::show(all_figures()); }
+void show() {
+    backend::show(all_figures());
+}
 
-void pause(double seconds) { backend::pause(all_figures(), seconds); }
+void pause(double seconds) {
+    backend::pause(all_figures(), seconds);
+}
 
 void close(int num) {
     Registry& r = registry();

@@ -1,9 +1,9 @@
 #pragma once
 // Mirrors matplotlib.figure.Figure — owns the artist tree, savefig dispatch.
 #include <array>
+#include <filesystem>
 #include <memory>
 #include <optional>
-#include <filesystem>
 #include <string>
 #include <vector>
 
@@ -64,8 +64,7 @@ public:
     Axes& add_axes(Bbox position_fraction);
 
     /// Grid of axes, row-major, row 0 on top (mirrors plt.subplots).
-    std::vector<std::vector<Axes*>> subplots(int nrows, int ncols,
-                                             const SubplotsOpts& opts = {});
+    std::vector<std::vector<Axes*>> subplots(int nrows, int ncols, const SubplotsOpts& opts = {});
 
     /// Centered figure title (mirrors Figure.suptitle).
     void suptitle(std::string text);

@@ -74,10 +74,10 @@ void PathCollection::draw(Renderer& renderer) {
                     point_gc.color = fc;
                 }
             }
-            renderer.draw_path(point_gc, marker->path,
-                               Affine2D::scaling(scale, scale)
-                                   .then(Affine2D::translation(px.x, px.y)),
-                               point_face);
+            renderer.draw_path(
+                point_gc, marker->path,
+                Affine2D::scaling(scale, scale).then(Affine2D::translation(px.x, px.y)),
+                point_face);
         }
     }
     renderer.close_group();

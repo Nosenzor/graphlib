@@ -9,9 +9,9 @@
 #include <array>
 #include <cmath>
 #include <memory>
+#include <optional>
 #include <span>
 #include <string_view>
-#include <optional>
 #include <utility>
 
 #include "graphlib/errors.hpp"
@@ -71,10 +71,8 @@ bool in_sorted(std::span<const char32_t> arr, char32_t cp) {
 char32_t lookup_symbol(std::string_view name) {
     const auto* begin = std::begin(kTex2Uni);
     const auto* end = std::end(kTex2Uni);
-    const auto* it = std::lower_bound(begin, end, name,
-                                      [](const TexSymbol& s, std::string_view n) {
-                                          return s.name < n;
-                                      });
+    const auto* it = std::lower_bound(
+        begin, end, name, [](const TexSymbol& s, std::string_view n) { return s.name < n; });
     if (it != end && it->name == name) {
         return it->codepoint;
     }
@@ -164,8 +162,8 @@ struct Char final : Node {
     double advance = 0.0;
     double y_scale = 1.0; // sqrt radical stretch (AutoHeightChar-lite)
 
-    Char(char32_t c, double em_px, FaceId f, bool slant) : cp(c), em(em_px), face(f),
-                                                           slanted(slant) {
+    Char(char32_t c, double em_px, FaceId f, bool slant)
+        : cp(c), em(em_px), face(f), slanted(slant) {
         update_metrics();
     }
     void update_metrics() {
@@ -223,8 +221,7 @@ struct Hlist final : List {
         for (size_t i = 0; i < children.size(); ++i) {
             const bool has_next = i + 1 < children.size();
             const Char* c1 = dynamic_cast<const Char*>(children[i].get());
-            const Char* c2 = has_next ? dynamic_cast<const Char*>(children[i + 1].get())
-                                      : nullptr;
+            const Char* c2 = has_next ? dynamic_cast<const Char*>(children[i + 1].get()) : nullptr;
             double k = 0.0;
             if (c1 != nullptr && c2 != nullptr && c1->face == c2->face && c1->em == c2->em) {
                 k = FontManager::instance().kern(c1->cp, c2->cp, c1->em, c1->face);
@@ -468,21 +465,20 @@ private:
         }
         // Parser._function_names: \sin, \log, \max, ... typeset upright.
         static constexpr std::array<std::string_view, 32> kFunctionNames = {
-            "Pr",  "arccos", "arcsin", "arctan", "arg",    "cos", "cosh",   "cot",
-            "coth", "csc",   "deg",    "det",    "dim",    "exp", "gcd",    "hom",
-            "inf", "ker",    "lg",     "lim",    "liminf", "limsup", "ln",  "log",
-            "max", "min",    "sec",    "sin",    "sinh",   "sup", "tan",    "tanh"};
-        if (std::find(kFunctionNames.begin(), kFunctionNames.end(), name) !=
-            kFunctionNames.end()) {
+            "Pr",   "arccos", "arcsin", "arctan", "arg",    "cos",    "cosh", "cot",
+            "coth", "csc",    "deg",    "det",    "dim",    "exp",    "gcd",  "hom",
+            "inf",  "ker",    "lg",     "lim",    "liminf", "limsup", "ln",   "log",
+            "max",  "min",    "sec",    "sin",    "sinh",   "sup",    "tan",  "tanh"};
+        if (std::find(kFunctionNames.begin(), kFunctionNames.end(), name) != kFunctionNames.end()) {
             std::vector<NodeP> chars;
             for (const char c : name) {
-                chars.push_back(std::make_unique<Char>(static_cast<char32_t>(c), em_,
-                                                       FaceId::regular, false));
+                chars.push_back(
+                    std::make_unique<Char>(static_cast<char32_t>(c), em_, FaceId::regular, false));
             }
             return {std::make_unique<Hlist>(std::move(chars)), 0, false};
         }
         if (name == "mathrm" || name == "mathbf" || name == "mathit") {
-            const FaceId face = name == "mathbf" ? FaceId::bold
+            const FaceId face = name == "mathbf"   ? FaceId::bold
                                 : name == "mathit" ? FaceId::oblique
                                                    : FaceId::regular;
             return parse_styled_group(face, /*slanted=*/name == "mathit");
@@ -491,10 +487,10 @@ private:
         // do not typeset is named explicitly for the user (accents would
         // otherwise draw their combining glyph beside the nucleus).
         static constexpr std::array<std::string_view, 22> kUnsupported = {
-            "left",  "right", "begin",    "end",   "over",     "text",  "operatorname",
-            "hat",   "bar",   "dot",      "ddot",  "vec",      "tilde", "breve",
-            "acute", "grave", "check",    "mathring", "widehat", "widetilde", "overline",
-            "underline"};
+            "left",         "right",     "begin",    "end",      "over",  "text",
+            "operatorname", "hat",       "bar",      "dot",      "ddot",  "vec",
+            "tilde",        "breve",     "acute",    "grave",    "check", "mathring",
+            "widehat",      "widetilde", "overline", "underline"};
         if (std::find(kUnsupported.begin(), kUnsupported.end(), name) != kUnsupported.end()) {
             throw ValueError("mathtext: \\" + name + " is not supported by graphlib yet");
         }
@@ -538,8 +534,7 @@ private:
         auto vlist = std::make_unique<Vlist>(std::move(stack));
 
         // Shift so the bar aligns with the middle of an '=' sign.
-        const GlyphMetrics eq =
-            FontManager::instance().glyph_metrics(U'=', em_, FaceId::regular);
+        const GlyphMetrics eq = FontManager::instance().glyph_metrics(U'=', em_, FaceId::regular);
         vlist->shift = cden_height - ((eq.ymax + eq.ymin) / 2.0 - thickness * 3.0);
 
         std::vector<NodeP> row;

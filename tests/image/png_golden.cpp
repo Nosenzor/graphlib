@@ -51,8 +51,7 @@ void write_png(const fs::path& p, const Image& im) {
     stbi_write_png(p.string().c_str(), im.w, im.h, 4, im.rgba.data(), im.w * 4);
 }
 
-void check_png(const std::string& name, const Figure& fig, double tol = 1.0,
-               double dpi = 100.0) {
+void check_png(const std::string& name, const Figure& fig, double tol = 1.0, double dpi = 100.0) {
     const Image got = render(fig, dpi);
     const fs::path baseline =
         fs::path(GRAPHLIB_TESTS_DIR) / "image" / "baselines" / "png" / (name + ".png");
@@ -82,8 +81,8 @@ void check_png(const std::string& name, const Figure& fig, double tol = 1.0,
         write_png(dir / "expected.png", expected);
         Image diff = got;
         for (size_t i = 0; i < diff.rgba.size(); ++i) {
-            const int d = std::abs(static_cast<int>(got.rgba[i]) -
-                                   static_cast<int>(expected.rgba[i]));
+            const int d =
+                std::abs(static_cast<int>(got.rgba[i]) - static_cast<int>(expected.rgba[i]));
             diff.rgba[i] = static_cast<unsigned char>(std::min(255, d * 8)); // amplified
         }
         for (size_t i = 3; i < diff.rgba.size(); i += 4) {
@@ -223,8 +222,7 @@ TEST_CASE("png: transparent render has transparent corners", "[png]") {
     int comp = 0;
     unsigned char* data = stbi_load(tmp.string().c_str(), &w, &h, &comp, 4);
     REQUIRE(data != nullptr);
-    CHECK(data[3] == 0);                                  // top-left alpha
+    CHECK(data[3] == 0);                                        // top-left alpha
     CHECK(data[(static_cast<size_t>(w) * h - 1) * 4 + 3] == 0); // bottom-right alpha
     stbi_image_free(data);
 }
-

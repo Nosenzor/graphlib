@@ -30,8 +30,7 @@ int main() {
     grid[1][0]->grid(true);
 
     grid[1][1]->pie(std::vector<double>{35, 25, 20, 12, 8},
-                    {.labels = {"core", "text", "backends", "tests", "docs"},
-                     .startangle = 90});
+                    {.labels = {"core", "text", "backends", "tests", "docs"}, .startangle = 90});
     grid[1][1]->set_title("pie");
 
     fig.suptitle("graphlib everyday plots");

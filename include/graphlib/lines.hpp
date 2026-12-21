@@ -18,16 +18,16 @@ class Axes;
 /// kwargs of Axes::plot — field names/defaults mirror matplotlib rcParams;
 /// an unset optional/empty string means "use the rc default / format string".
 struct LineOpts {
-    std::string_view color{};                 // "" -> fmt color or property cycle
-    std::optional<double> linewidth{};        // lines.linewidth = 1.5
-    std::string_view linestyle{};             // lines.linestyle = '-'
-    std::string_view marker{};                // lines.marker = none
-    std::optional<double> markersize{};       // lines.markersize = 6
-    std::string_view markerfacecolor{};       // default: line color
-    std::string_view markeredgecolor{};       // default: line color
-    std::optional<double> markeredgewidth{};  // lines.markeredgewidth = 1
+    std::string_view color{};                // "" -> fmt color or property cycle
+    std::optional<double> linewidth{};       // lines.linewidth = 1.5
+    std::string_view linestyle{};            // lines.linestyle = '-'
+    std::string_view marker{};               // lines.marker = none
+    std::optional<double> markersize{};      // lines.markersize = 6
+    std::string_view markerfacecolor{};      // default: line color
+    std::string_view markeredgecolor{};      // default: line color
+    std::optional<double> markeredgewidth{}; // lines.markeredgewidth = 1
     std::optional<double> alpha{};
-    std::optional<double> zorder{};           // Line2D default 2
+    std::optional<double> zorder{}; // Line2D default 2
     std::string_view label{};
 };
 

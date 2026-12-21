@@ -133,8 +133,7 @@ std::vector<double> MaxNLocator::tick_values(double vmin, double vmax) const {
 std::vector<double> MaxNLocator::raw_ticks(double vmin, double vmax) const {
     int nbins = 0;
     if (params_.nbins == -1) { // 'auto'
-        nbins = tick_space_ ? std::clamp(*tick_space_, std::max(1, params_.min_n_ticks - 1), 9)
-                            : 9;
+        nbins = tick_space_ ? std::clamp(*tick_space_, std::max(1, params_.min_n_ticks - 1), 9) : 9;
     } else {
         nbins = params_.nbins;
     }
@@ -171,9 +170,8 @@ std::vector<double> MaxNLocator::raw_ticks(double vmin, double vmax) const {
         for (double n = low; n <= high; n += 1.0) {
             ticks.push_back(n * step + best_vmin);
         }
-        const auto inside = std::count_if(ticks.begin(), ticks.end(), [&](double t) {
-            return t >= svmin && t <= svmax;
-        });
+        const auto inside = std::count_if(ticks.begin(), ticks.end(),
+                                          [&](double t) { return t >= svmin && t <= svmax; });
         if (inside >= params_.min_n_ticks) {
             break;
         }
@@ -391,8 +389,7 @@ std::pair<double, double> LogLocator::nonsingular(double v0, double v1) const {
 
 namespace {
 std::string superscript(long exponent) {
-    static constexpr const char* digits[10] = {"⁰", "¹", "²", "³", "⁴",
-                                               "⁵", "⁶", "⁷", "⁸", "⁹"};
+    static constexpr const char* digits[10] = {"⁰", "¹", "²", "³", "⁴", "⁵", "⁶", "⁷", "⁸", "⁹"};
     std::string out;
     if (exponent < 0) {
         out += "⁻";

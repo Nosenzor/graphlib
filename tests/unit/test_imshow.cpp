@@ -48,7 +48,7 @@ TEST_CASE("imshow validates input", "[imshow]") {
     Figure fig;
     Axes& ax = fig.add_subplot();
     const std::vector<double> z{1.0, 2.0, 3.0};
-    CHECK_THROWS_AS(ax.imshow(z, 2, 2), ValueError);          // wrong size
+    CHECK_THROWS_AS(ax.imshow(z, 2, 2), ValueError); // wrong size
     const std::vector<double> ok{1.0, 2.0, 3.0, 4.0};
     CHECK_THROWS_AS(ax.imshow(ok, 2, 2, {.origin = "middle"}), ValueError);
     CHECK_THROWS_AS(ax.imshow(ok, 2, 2, {.interpolation = "lanczos"}), ValueError);

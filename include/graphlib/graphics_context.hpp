@@ -28,7 +28,7 @@ struct DashPattern {
 /// The fill color is not part of it — that travels as draw_path's `face` argument.
 struct GraphicsContext {
     Color color{0, 0, 0, 1}; ///< STROKE color (the fill is draw_path's `face`)
-    double linewidth = 1.0; // points
+    double linewidth = 1.0;  // points
     DashPattern dashes{};
     CapStyle capstyle = CapStyle::butt;
     JoinStyle joinstyle = JoinStyle::round;

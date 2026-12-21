@@ -56,8 +56,7 @@ public:
     Renderer& operator=(const Renderer&) = delete;
 
     /// Stroke (and optionally fill) `path` after mapping through `transform`.
-    virtual void draw_path(const GraphicsContext& gc, const Path& path,
-                           const Affine2D& transform,
+    virtual void draw_path(const GraphicsContext& gc, const Path& path, const Affine2D& transform,
                            const std::optional<Color>& face = std::nullopt) = 0;
 
     /// Stamp `marker` (marker units -> px via marker_transform) at every vertex

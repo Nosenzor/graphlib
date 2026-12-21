@@ -29,17 +29,16 @@ int main() {
         sx[i] = 100.0 * std::fmod(di * 0.61803398875, 1.0);
         sy[i] = 2.4 * std::fmod(di * 0.41421356237, 1.0) - 1.2; // sqrt(2)-1
     }
-    plt::scatter(sx, sy, {.s = std::vector<double>{4.0}, .alpha = 0.05,
-                          .label = "100k-point scatter"});
+    plt::scatter(sx, sy,
+                 {.s = std::vector<double>{4.0}, .alpha = 0.05, .label = "100k-point scatter"});
 
     plt::title("1.1 million points");
     plt::legend();
     const auto t0 = std::chrono::steady_clock::now();
     plt::savefig("perf.png", {.dpi = 100});
-    const auto ms = std::chrono::duration_cast<std::chrono::milliseconds>(
-                        std::chrono::steady_clock::now() - t0)
-                        .count();
-    std::printf("savefig(perf.png): %lld ms for 1.1M points\n",
-                static_cast<long long>(ms));
+    const auto ms =
+        std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now() - t0)
+            .count();
+    std::printf("savefig(perf.png): %lld ms for 1.1M points\n", static_cast<long long>(ms));
     return 0;
 }

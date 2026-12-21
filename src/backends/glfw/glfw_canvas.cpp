@@ -63,23 +63,20 @@ public:
             throw Error("interactive: glfwCreateWindow failed (no display?)");
         }
         glfwSetWindowUserPointer(window_, this);
-        glfwSetCursorPosCallback(window_, [](GLFWwindow* win, double x, double y) {
-            self(win).on_cursor(x, y);
-        });
+        glfwSetCursorPosCallback(
+            window_, [](GLFWwindow* win, double x, double y) { self(win).on_cursor(x, y); });
         glfwSetMouseButtonCallback(window_, [](GLFWwindow* win, int button, int action, int) {
             self(win).on_button(button, action);
         });
-        glfwSetScrollCallback(window_, [](GLFWwindow* win, double, double yoff) {
-            self(win).on_scroll(yoff);
-        });
+        glfwSetScrollCallback(
+            window_, [](GLFWwindow* win, double, double yoff) { self(win).on_scroll(yoff); });
         glfwSetKeyCallback(window_, [](GLFWwindow* win, int key, int, int action, int mods) {
             if (action == GLFW_PRESS) {
                 self(win).on_key(key, mods);
             }
         });
-        glfwSetFramebufferSizeCallback(window_, [](GLFWwindow* win, int fbw, int fbh) {
-            self(win).on_resize(fbw, fbh);
-        });
+        glfwSetFramebufferSizeCallback(
+            window_, [](GLFWwindow* win, int fbw, int fbh) { self(win).on_resize(fbw, fbh); });
         glfwSetWindowCloseCallback(window_, [](GLFWwindow* win) { self(win).on_close(); });
         for (const auto& ax : figure.axes()) {
             ax->save_home(); // 'h' returns here
@@ -186,7 +183,7 @@ private:
                                                    : event_names::button_release);
         ev.x = last_.x;
         ev.y = last_.y;
-        ev.button = button == GLFW_MOUSE_BUTTON_LEFT    ? 1
+        ev.button = button == GLFW_MOUSE_BUTTON_LEFT     ? 1
                     : button == GLFW_MOUSE_BUTTON_MIDDLE ? 2
                                                          : 3; // mpl numbering
         if (button == GLFW_MOUSE_BUTTON_LEFT) {
@@ -314,6 +311,8 @@ bool pause(const std::vector<Figure*>& figures, double seconds) {
     return render_all_and_poll(std::max(1e-3, seconds));
 }
 
-bool interactive_available() { return true; }
+bool interactive_available() {
+    return true;
+}
 
 } // namespace graphlib::backend

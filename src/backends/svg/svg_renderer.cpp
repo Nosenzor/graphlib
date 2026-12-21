@@ -6,8 +6,8 @@
 #include <stb_image_write.h>
 
 #include "../../core/fmt.hpp"
-#include "graphlib/errors.hpp"
 #include "core/path_simplify.hpp"
+#include "graphlib/errors.hpp"
 #include "graphlib/rc.hpp"
 
 namespace graphlib {
@@ -32,11 +32,13 @@ SvgRenderer::SvgRenderer(double width_px, double height_px)
 void SvgRenderer::open_group(std::string_view tag, std::string_view gid) {
     const std::string name(tag);
     const int n = ++group_counters_[name];
-    body_ += "<g id=\"" +
-             (gid.empty() ? name + "_" + std::to_string(n) : std::string(gid)) + "\">\n";
+    body_ +=
+        "<g id=\"" + (gid.empty() ? name + "_" + std::to_string(n) : std::string(gid)) + "\">\n";
 }
 
-void SvgRenderer::close_group() { body_ += "</g>\n"; }
+void SvgRenderer::close_group() {
+    body_ += "</g>\n";
+}
 
 std::string SvgRenderer::path_data(const Path& path, const Affine2D& transform) {
     std::string d;
@@ -148,8 +150,8 @@ std::string SvgRenderer::stroke_attrs(const GraphicsContext& gc) const {
     return s;
 }
 
-void SvgRenderer::draw_path(const GraphicsContext& gc, const Path& path,
-                            const Affine2D& transform, const std::optional<Color>& face) {
+void SvgRenderer::draw_path(const GraphicsContext& gc, const Path& path, const Affine2D& transform,
+                            const std::optional<Color>& face) {
     if (path.empty()) {
         return;
     }
@@ -164,8 +166,8 @@ void SvgRenderer::draw_path(const GraphicsContext& gc, const Path& path,
         src = &simplified_storage;
         tf = Affine2D::identity();
     }
-    body_ += "<path" + clip_attr(gc) + " d=\"" + path_data(*src, tf) + "\"" +
-             fill_attrs(face) + stroke_attrs(gc) + "/>\n";
+    body_ += "<path" + clip_attr(gc) + " d=\"" + path_data(*src, tf) + "\"" + fill_attrs(face) +
+             stroke_attrs(gc) + "/>\n";
 }
 
 void SvgRenderer::draw_markers(const GraphicsContext& gc, const Path& marker,
@@ -196,7 +198,8 @@ void SvgRenderer::draw_markers(const GraphicsContext& gc, const Path& marker,
 
 namespace {
 std::string base64(const unsigned char* data, size_t len) {
-    static constexpr char tbl[] = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+    static constexpr char tbl[] =
+        "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
     std::string out;
     out.reserve(((len + 2) / 3) * 4);
     for (size_t i = 0; i < len; i += 3) {
@@ -213,9 +216,8 @@ std::string base64(const unsigned char* data, size_t len) {
 } // namespace
 
 // Embed as a base64 PNG data URI, exactly like matplotlib's SVG backend.
-void SvgRenderer::draw_image(const GraphicsContext& gc, const Bbox& dest,
-                                              const ImageBuffer& image, Interp interpolation,
-                                              const std::optional<Affine2D>& transform) {
+void SvgRenderer::draw_image(const GraphicsContext& gc, const Bbox& dest, const ImageBuffer& image,
+                             Interp interpolation, const std::optional<Affine2D>& transform) {
     if (transform) {
         throw ValueError("draw_image: affine image transforms are reserved post-1.0");
     }
@@ -237,8 +239,7 @@ void SvgRenderer::draw_image(const GraphicsContext& gc, const Bbox& dest,
     // Rect in y-down doc coords; image row 0 lands at the top of the rect.
     body_ += "<image" + clip_attr(gc) + " x=\"" + fmt_trim(dest.x0(), 2) + "\" y=\"" +
              fmt_trim(height_ - dest.y1(), 2) + "\" width=\"" + fmt_trim(dest.width(), 2) +
-             "\" height=\"" + fmt_trim(dest.height(), 2) +
-             "\" preserveAspectRatio=\"none\"" +
+             "\" height=\"" + fmt_trim(dest.height(), 2) + "\" preserveAspectRatio=\"none\"" +
              (interpolation == Interp::nearest ? " image-rendering=\"pixelated\"" : "") +
              " href=\"data:image/png;base64," + encoded + "\"/>\n";
 }

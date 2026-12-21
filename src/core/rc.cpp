@@ -23,9 +23,8 @@ std::vector<std::pair<std::string, RcValue>> default_entries() {
         {"axes.labelpad", 4.0},
         {"axes.labelsize", std::string("medium")},
         {"axes.linewidth", 0.8},
-        {"axes.prop_cycle",
-         SV{"#1f77b4", "#ff7f0e", "#2ca02c", "#d62728", "#9467bd", "#8c564b", "#e377c2",
-            "#7f7f7f", "#bcbd22", "#17becf"}},
+        {"axes.prop_cycle", SV{"#1f77b4", "#ff7f0e", "#2ca02c", "#d62728", "#9467bd", "#8c564b",
+                               "#e377c2", "#7f7f7f", "#bcbd22", "#17becf"}},
         {"axes.titlepad", 6.0},
         {"axes.titlesize", std::string("large")},
         {"axes.xmargin", 0.05},
@@ -109,7 +108,9 @@ double named_size_factor(std::string_view name) {
 
 } // namespace
 
-RcParams::RcParams() { reset(); }
+RcParams::RcParams() {
+    reset();
+}
 
 RcParams& RcParams::instance() {
     static RcParams params;
@@ -126,9 +127,8 @@ void RcParams::reset() {
 }
 
 const RcParams::Entry* RcParams::find(std::string_view key) const {
-    const auto it = std::lower_bound(
-        entries_.begin(), entries_.end(), key,
-        [](const Entry& e, std::string_view k) { return e.key < k; });
+    const auto it = std::lower_bound(entries_.begin(), entries_.end(), key,
+                                     [](const Entry& e, std::string_view k) { return e.key < k; });
     if (it == entries_.end() || it->key != key) {
         return nullptr;
     }
@@ -188,7 +188,9 @@ const std::string& RcParams::str(std::string_view key) const {
     throw ValueError("rcParams: '" + std::string(key) + "' is not a string");
 }
 
-Color RcParams::color(std::string_view key) const { return to_color(str(key)); }
+Color RcParams::color(std::string_view key) const {
+    return to_color(str(key));
+}
 
 std::vector<Color> RcParams::color_cycle() const {
     const RcValue& v = at("axes.prop_cycle");
@@ -225,8 +227,8 @@ void use(std::string_view name) {
         params.set("axes.labelcolor", std::string("#555555"));
         params.set("axes.labelsize", std::string("large"));
         params.set("axes.linewidth", 1.0);
-        params.set("axes.prop_cycle", SV{"#E24A33", "#348ABD", "#988ED5", "#777777", "#FBC15E",
-                                         "#8EBA42", "#FFB5B8"});
+        params.set("axes.prop_cycle",
+                   SV{"#E24A33", "#348ABD", "#988ED5", "#777777", "#FBC15E", "#8EBA42", "#FFB5B8"});
         params.set("axes.titlesize", std::string("x-large"));
         params.set("grid.color", std::string("white"));
         params.set("patch.edgecolor", std::string("#EEEEEE"));
@@ -254,7 +256,9 @@ void use(std::string_view name) {
                    "' (available: default, ggplot, dark_background)");
 }
 
-std::vector<std::string_view> available() { return {"default", "ggplot", "dark_background"}; }
+std::vector<std::string_view> available() {
+    return {"default", "ggplot", "dark_background"};
+}
 
 } // namespace style
 

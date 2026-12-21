@@ -25,11 +25,9 @@ public:
     void draw_path(const GraphicsContext& gc, const Path& path, const Affine2D& transform,
                    const std::optional<Color>& face) override;
     void draw_text(const GraphicsContext& gc, Point pos, std::string_view text,
-                   const FontProperties& font, double angle_deg, HAlign ha,
-                   VAlign va) override;
+                   const FontProperties& font, double angle_deg, HAlign ha, VAlign va) override;
     void draw_image(const GraphicsContext& gc, const Bbox& dest, const ImageBuffer& image,
-                    Interp interpolation,
-                    const std::optional<Affine2D>& transform) override;
+                    Interp interpolation, const std::optional<Affine2D>& transform) override;
     [[nodiscard]] Size canvas_size() const override { return {width_, height_}; }
 
     /// Complete PDF file bytes; call once, after drawing.
@@ -46,8 +44,8 @@ private:
     double width_;
     double height_;
     std::string content_;
-    std::map<std::string, std::string> gstates_;      // "CA,ca" -> /GsN
-    std::vector<std::unique_ptr<FontSlot>> fonts_;    // lazily created, fixed order
+    std::map<std::string, std::string> gstates_;   // "CA,ca" -> /GsN
+    std::vector<std::unique_ptr<FontSlot>> fonts_; // lazily created, fixed order
     std::vector<PdfImage> images_;
     int next_gs_ = 0;
 };

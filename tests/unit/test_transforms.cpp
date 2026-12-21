@@ -32,9 +32,9 @@ TEST_CASE("Affine2D composition applies left-to-right (mpl A + B)", "[transforms
 }
 
 TEST_CASE("Affine2D inversion round-trips", "[transforms]") {
-    const Affine2D t =
-        Affine2D::rotation_deg(37).then(Affine2D::scaling(2.5, 0.5)).then(
-            Affine2D::translation(-4, 9));
+    const Affine2D t = Affine2D::rotation_deg(37)
+                           .then(Affine2D::scaling(2.5, 0.5))
+                           .then(Affine2D::translation(-4, 9));
     const Point p{1.25, -3.5};
     const Point q = t.inverted().apply(t.apply(p));
     check_point(q, p.x, p.y, 1e-12);
@@ -73,8 +73,7 @@ TEST_CASE("transData composition: viewLim -> axes pixels", "[transforms]") {
     // Default axes of a 640x480 canvas: rect [0.125, 0.11, 0.775, 0.77].
     const Bbox axes_px = Bbox::from_extents(0.125 * 640, 0.11 * 480, 0.9 * 640, 0.88 * 480);
     const Bbox view = Bbox::from_extents(2, 10, 4, 20);
-    const Affine2D trans_data =
-        bbox_transform_from(view).then(bbox_transform_to(axes_px));
+    const Affine2D trans_data = bbox_transform_from(view).then(bbox_transform_to(axes_px));
 
     check_point(trans_data.apply({2, 10}), 80, 52.8, 1e-9);
     check_point(trans_data.apply({4, 20}), 576, 422.4, 1e-9);

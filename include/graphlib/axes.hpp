@@ -37,7 +37,7 @@ struct BarOpts {
 
 /// kwargs of Axes::hist.
 struct HistOpts {
-    std::optional<int> bins{}; // rc hist.bins = 10
+    std::optional<int> bins{};       // rc hist.bins = 10
     std::span<const double> edges{}; // explicit bin edges (overrides bins)
     std::string_view color{};
     std::optional<double> alpha{};
@@ -46,9 +46,9 @@ struct HistOpts {
 
 /// Return of Axes::hist — matplotlib's `(n, bins, patches)` triple.
 struct HistResult {
-    std::vector<double> counts;       ///< mpl `n`
-    std::vector<double> edges;        ///< mpl `bins`
-    std::vector<Rectangle*> patches;  ///< one bar per bin
+    std::vector<double> counts;      ///< mpl `n`
+    std::vector<double> edges;       ///< mpl `bins`
+    std::vector<Rectangle*> patches; ///< one bar per bin
 };
 
 /// Return of Axes::pie — matplotlib's `(patches, texts)` pair.
@@ -59,9 +59,9 @@ struct PieResult {
 
 /// Return of Axes::errorbar — matplotlib's ErrorbarContainer.
 struct ErrorbarResult {
-    Line2D* line = nullptr;         ///< the data line (mpl `data_line`)
-    std::vector<Line2D*> caplines;  ///< cap markers, when capsize > 0
-    std::vector<Line2D*> barlines;  ///< the error bar segments
+    Line2D* line = nullptr;        ///< the data line (mpl `data_line`)
+    std::vector<Line2D*> caplines; ///< cap markers, when capsize > 0
+    std::vector<Line2D*> barlines; ///< the error bar segments
 };
 
 /// kwargs of Axes::fill_between / span patches.
@@ -89,8 +89,8 @@ struct ErrorbarOpts {
 struct PieOpts {
     std::vector<std::string> labels{};
     std::vector<std::string> colors{}; // empty -> the property cycle
-    double startangle = 0.0;                    // degrees CCW from +x
-    std::optional<double> radius{};             // 1.0
+    double startangle = 0.0;           // degrees CCW from +x
+    std::optional<double> radius{};    // 1.0
 };
 
 /// kwargs of Axes::text.
@@ -106,13 +106,13 @@ struct TextOpts {
 /// "axes fraction" for both; textcoords also accepts "offset points"
 /// (offset from xy). Other matplotlib tokens raise ValueError until needed.
 struct AnnotateOpts {
-    std::optional<Point> xytext{};                     // default: at xy
+    std::optional<Point> xytext{}; // default: at xy
     std::string_view xycoords = "data";
-    std::string_view textcoords{};                     // default: xycoords
+    std::string_view textcoords{}; // default: xycoords
     std::optional<ArrowProps> arrowprops{};
-    std::optional<TextBboxProps> bbox{};               // round/square text box
-    std::optional<double> fontsize{};                  // rc font.size = 10
-    std::string_view color{};                          // rc text.color = black
+    std::optional<TextBboxProps> bbox{}; // round/square text box
+    std::optional<double> fontsize{};    // rc font.size = 10
+    std::string_view color{};            // rc text.color = black
     HAlign ha = HAlign::left;
     VAlign va = VAlign::baseline;
 };
@@ -130,8 +130,7 @@ public:
         return plot(x, y, "", opts);
     }
     /// y only: x defaults to 0..N-1 (mpl behavior).
-    Line2D& plot(std::span<const double> y, std::string_view fmt = "",
-                 const LineOpts& opts = {});
+    Line2D& plot(std::span<const double> y, std::string_view fmt = "", const LineOpts& opts = {});
 
     /// Add text to the Axes, at (x, y) in data coordinates.
     Text& text(double x, double y, std::string s, const TextOpts& opts = {});
@@ -170,8 +169,8 @@ public:
                           const FillOpts& opts = {});
 
     /// Step plot (plot with drawstyle steps-pre, mpl's step default).
-    Line2D& step(std::span<const double> x, std::span<const double> y,
-                 std::string_view fmt = "", const LineOpts& opts = {});
+    Line2D& step(std::span<const double> x, std::span<const double> y, std::string_view fmt = "",
+                 const LineOpts& opts = {});
 
     /// Horizontal/vertical reference lines spanning the axes (fraction range).
     Line2D& axhline(double y, double xmin = 0.0, double xmax = 1.0, const LineOpts& opts = {});
@@ -180,10 +179,8 @@ public:
     Rectangle& axhspan(double ymin, double ymax, const FillOpts& opts = {});
     Rectangle& axvspan(double xmin, double xmax, const FillOpts& opts = {});
     /// Segments at each y (or x) between two data coordinates, one artist.
-    Line2D& hlines(std::span<const double> y, double xmin, double xmax,
-                   const LineOpts& opts = {});
-    Line2D& vlines(std::span<const double> x, double ymin, double ymax,
-                   const LineOpts& opts = {});
+    Line2D& hlines(std::span<const double> y, double xmin, double xmax, const LineOpts& opts = {});
+    Line2D& vlines(std::span<const double> x, double ymin, double ymax, const LineOpts& opts = {});
 
     /// Data line + error bars (mirrors Axes.errorbar and its container return).
     ErrorbarResult errorbar(std::span<const double> x, std::span<const double> y,
@@ -297,8 +294,7 @@ public:
     [[nodiscard]] Affine2D trans_data(Size canvas) const;
     /// Blended transform: per-axis choice of data coords or axes fraction
     /// (axhline/axhspan — mpl's blended_transform_factory for the affine case).
-    [[nodiscard]] Affine2D blended_transform(bool x_fraction, bool y_fraction,
-                                             Size canvas) const;
+    [[nodiscard]] Affine2D blended_transform(bool x_fraction, bool y_fraction, Size canvas) const;
 
     void draw(Renderer& renderer);
 
@@ -339,7 +335,6 @@ private:
     /// Transformed data polylines for legend 'best' placement.
     void collect_legend_avoidance(std::vector<std::vector<Point>>& lines_px, Size canvas) const;
 
-
     void add_line_datalim(const Line2D& line);
     void autoscale_view();
     void recompute_data_lim();
@@ -361,12 +356,12 @@ private:
     double vx0_ = 0, vx1_ = 1, vy0_ = 0, vy1_ = 1;
     bool autoscale_x_ = true;
     bool autoscale_y_ = true;
-    bool grid_on_ = false;   // seeded from rc axes.grid in the ctor
+    bool grid_on_ = false; // seeded from rc axes.grid in the ctor
     bool axis_off_ = false;
     std::optional<double> aspect_; // nullopt == 'auto'
-    bool patch_off_ = false;      // twins draw no background over their host
-    bool xaxis_top_ = false;      // twiny: x ticks/label on the top
-    bool show_x_axis_ = true;     // twins hide the shared axis entirely
+    bool patch_off_ = false;       // twins draw no background over their host
+    bool xaxis_top_ = false;       // twiny: x ticks/label on the top
+    bool show_x_axis_ = true;      // twins hide the shared axis entirely
     bool show_y_axis_ = true;
     bool show_x_ticklabels_ = true; // sharex hides labels on inner rows
     bool show_y_ticklabels_ = true;
@@ -375,8 +370,8 @@ private:
     std::optional<std::array<double, 4>> home_view_; // vx0, vx1, vy0, vy1
     bool home_autoscale_x_ = true;
     bool home_autoscale_y_ = true;
-    double margin_x_ = 0.05; // rc axes.xmargin
-    double margin_y_ = 0.05; // rc axes.ymargin
+    double margin_x_ = 0.05;   // rc axes.xmargin
+    double margin_y_ = 0.05;   // rc axes.ymargin
     std::vector<Color> cycle_; // rc axes.prop_cycle, captured at creation (mpl semantics)
     size_t cycle_index_ = 0;
     std::vector<double> sticky_x_; // accumulated artist sticky edges (sorted on use)

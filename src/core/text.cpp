@@ -18,8 +18,7 @@ void Text::draw(Renderer& renderer) {
         gc.color.a = *alpha;
     }
     renderer.open_group("text");
-    renderer.draw_text(gc, pos, text, FontProperties{fontsize, bold, false}, rotation, ha,
-                       va);
+    renderer.draw_text(gc, pos, text, FontProperties{fontsize, bold, false}, rotation, ha, va);
     renderer.close_group();
 }
 

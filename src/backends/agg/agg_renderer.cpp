@@ -39,7 +39,6 @@ bool has_curves(const Path& p) {
 }
 } // namespace
 
-
 namespace {
 
 agg::rgba8 to_rgba8(const Color& c) {
@@ -129,11 +128,10 @@ struct AggRenderer::Impl {
           // pipeline runs in y-up display coordinates — the single flip site of
           // this backend; the memory stays top-down for the PNG encoder.
           // (row_accessor takes the block START and offsets to the last row itself.)
-          rbuf(buf.data(), static_cast<unsigned>(w), static_cast<unsigned>(h), -w * 4),
-          pixf(rbuf), rb(pixf) {}
+          rbuf(buf.data(), static_cast<unsigned>(w), static_cast<unsigned>(h), -w * 4), pixf(rbuf),
+          rb(pixf) {}
 
-    template <class VertexSource>
-    void fill(VertexSource& vs, const Color& color) {
+    template <class VertexSource> void fill(VertexSource& vs, const Color& color) {
         ras.reset();
         ras.filling_rule(agg::fill_non_zero);
         ras.add_path(vs);
@@ -159,11 +157,13 @@ Size AggRenderer::canvas_size() const {
     return {static_cast<double>(impl_->width), static_cast<double>(impl_->height)};
 }
 
-std::span<const unsigned char> AggRenderer::buffer() const { return impl_->buf; }
+std::span<const unsigned char> AggRenderer::buffer() const {
+    return impl_->buf;
+}
 
 void AggRenderer::draw_markers(const GraphicsContext& gc, const Path& marker,
-                                const Affine2D& marker_transform, const Path& positions,
-                                const Affine2D& transform, const std::optional<Color>& face) {
+                               const Affine2D& marker_transform, const Path& positions,
+                               const Affine2D& transform, const std::optional<Color>& face) {
     if (marker.empty() || positions.empty()) {
         return;
     }
@@ -231,16 +231,14 @@ void AggRenderer::draw_markers(const GraphicsContext& gc, const Path& marker,
         const double sx = std::floor(std::round(px.x * 100.0) / 100.0);
         const double sy = std::floor(std::round(px.y * 100.0) / 100.0);
         if (!fill_buf.empty()) {
-            agg::serialized_scanlines_adaptor_aa8 sa(fill_buf.data(),
-                                                     static_cast<unsigned>(fill_buf.size()),
-                                                     sx, sy);
+            agg::serialized_scanlines_adaptor_aa8 sa(
+                fill_buf.data(), static_cast<unsigned>(fill_buf.size()), sx, sy);
             ren.color(to_rgba8(*face));
             agg::render_scanlines(sa, sl, ren);
         }
         if (!stroke_buf.empty()) {
-            agg::serialized_scanlines_adaptor_aa8 sa(stroke_buf.data(),
-                                                     static_cast<unsigned>(stroke_buf.size()),
-                                                     sx, sy);
+            agg::serialized_scanlines_adaptor_aa8 sa(
+                stroke_buf.data(), static_cast<unsigned>(stroke_buf.size()), sx, sy);
             ren.color(to_rgba8(gc.color));
             agg::render_scanlines(sa, sl, ren);
         }
@@ -248,8 +246,8 @@ void AggRenderer::draw_markers(const GraphicsContext& gc, const Path& marker,
     I.rb.reset_clipping(true); // restore: draw_path relies on rasterizer clip only
 }
 
-void AggRenderer::draw_path(const GraphicsContext& gc, const Path& path,
-                            const Affine2D& transform, const std::optional<Color>& face) {
+void AggRenderer::draw_path(const GraphicsContext& gc, const Path& path, const Affine2D& transform,
+                            const std::optional<Color>& face) {
     if (path.empty()) {
         return;
     }
@@ -322,8 +320,7 @@ void AggRenderer::draw_path(const GraphicsContext& gc, const Path& path,
                 dash.add_dash(points_to_pixels(pattern[i]), points_to_pixels(pattern[i + 1]));
             }
             if (pattern.size() % 2 == 1) { // odd pattern repeats, like SVG
-                dash.add_dash(points_to_pixels(pattern.back()),
-                              points_to_pixels(pattern.front()));
+                dash.add_dash(points_to_pixels(pattern.back()), points_to_pixels(pattern.front()));
             }
             dash.dash_start(points_to_pixels(gc.dashes.offset));
             agg::conv_stroke<agg::conv_dash<CurveT>> stroke(dash);
@@ -335,9 +332,8 @@ void AggRenderer::draw_path(const GraphicsContext& gc, const Path& path,
     }
 }
 
-void AggRenderer::draw_image(const GraphicsContext& gc, const Bbox& dest,
-                                            const ImageBuffer& image, Interp interpolation,
-                                            const std::optional<Affine2D>& transform) {
+void AggRenderer::draw_image(const GraphicsContext& gc, const Bbox& dest, const ImageBuffer& image,
+                             Interp interpolation, const std::optional<Affine2D>& transform) {
     if (transform) {
         throw ValueError("draw_image: affine image transforms are reserved post-1.0");
     }

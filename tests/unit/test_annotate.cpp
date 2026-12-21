@@ -25,8 +25,8 @@ TEST_CASE("arrow geometry matches the FancyArrowPatch oracle", "[annotate]") {
                                         c.patchA[1] + c.patchA[3]);
         }
         const detail::ArrowStyleSpec style = detail::parse_arrowstyle(c.style);
-        const detail::ArrowGeometry g = detail::build_arrow(
-            {c.ax, c.ay}, {c.bx, c.by}, patchA, 2.0, 2.0, style, 10.0, c.lw);
+        const detail::ArrowGeometry g =
+            detail::build_arrow({c.ax, c.ay}, {c.bx, c.by}, patchA, 2.0, 2.0, style, 10.0, c.lw);
 
         CHECK_THAT(g.tail_begin.x, WithinAbs(c.tail_x0, kTol));
         CHECK_THAT(g.tail_begin.y, WithinAbs(c.tail_y0, kTol));
@@ -79,8 +79,7 @@ TEST_CASE("annotate draws arrow and text into the SVG", "[annotate]") {
                 {.xytext = {{0.2, 0.8}},
                  .xycoords = "axes fraction",
                  .arrowprops = ArrowProps{.arrowstyle = "-|>"}});
-    ax.annotate("shifted", {0.5, 0.5},
-                {.xytext = {{10.0, -20.0}}, .textcoords = "offset points"});
+    ax.annotate("shifted", {0.5, 0.5}, {.xytext = {{10.0, -20.0}}, .textcoords = "offset points"});
 
     SvgRenderer renderer(fig.figsize[0] * 72.0, fig.figsize[1] * 72.0);
     fig.draw(renderer);

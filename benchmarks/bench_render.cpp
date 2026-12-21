@@ -39,8 +39,7 @@ void BM_line_draw(benchmark::State& state) {
         fig.draw(renderer);
         benchmark::DoNotOptimize(renderer);
     }
-    state.SetItemsProcessed(static_cast<int64_t>(state.iterations()) *
-                            static_cast<int64_t>(n));
+    state.SetItemsProcessed(static_cast<int64_t>(state.iterations()) * static_cast<int64_t>(n));
 }
 BENCHMARK(BM_line_draw)->Arg(1000)->Arg(100000)->Arg(1000000)->Unit(benchmark::kMillisecond);
 
@@ -57,8 +56,7 @@ void BM_line_savefig_png(benchmark::State& state) {
         fig.savefig(out);
     }
     std::remove(out.c_str());
-    state.SetItemsProcessed(static_cast<int64_t>(state.iterations()) *
-                            static_cast<int64_t>(n));
+    state.SetItemsProcessed(static_cast<int64_t>(state.iterations()) * static_cast<int64_t>(n));
 }
 BENCHMARK(BM_line_savefig_png)
     ->Arg(1000000)
@@ -82,8 +80,7 @@ void BM_scatter_draw(benchmark::State& state) {
         fig.draw(renderer);
         benchmark::DoNotOptimize(renderer);
     }
-    state.SetItemsProcessed(static_cast<int64_t>(state.iterations()) *
-                            static_cast<int64_t>(n));
+    state.SetItemsProcessed(static_cast<int64_t>(state.iterations()) * static_cast<int64_t>(n));
 }
 BENCHMARK(BM_scatter_draw)->Arg(10000)->Arg(100000)->Arg(1000000)->Unit(benchmark::kMillisecond);
 
@@ -99,8 +96,7 @@ void BM_line_svg(benchmark::State& state) {
         fig.draw(renderer);
         benchmark::DoNotOptimize(renderer.finalize());
     }
-    state.SetItemsProcessed(static_cast<int64_t>(state.iterations()) *
-                            static_cast<int64_t>(n));
+    state.SetItemsProcessed(static_cast<int64_t>(state.iterations()) * static_cast<int64_t>(n));
 }
 BENCHMARK(BM_line_svg)->Arg(100000)->Unit(benchmark::kMillisecond);
 

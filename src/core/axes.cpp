@@ -8,10 +8,10 @@
 #include <numbers>
 #include <string>
 
+#include "core/warn.hpp"
 #include "graphlib/errors.hpp"
 #include "graphlib/figure.hpp"
 #include "graphlib/rc.hpp"
-#include "core/warn.hpp"
 #include "text/font_manager.hpp"
 
 namespace graphlib {
@@ -80,10 +80,8 @@ Line2D& Axes::plot(std::span<const double> x, std::span<const double> y, std::st
         line->marker = &get_marker(marker_token);
     }
     line->markersize = opts.markersize.value_or(rc().number("lines.markersize"));
-    line->markerfacecolor =
-        opts.markerfacecolor.empty() ? col : to_color(opts.markerfacecolor);
-    line->markeredgecolor =
-        opts.markeredgecolor.empty() ? col : to_color(opts.markeredgecolor);
+    line->markerfacecolor = opts.markerfacecolor.empty() ? col : to_color(opts.markerfacecolor);
+    line->markeredgecolor = opts.markeredgecolor.empty() ? col : to_color(opts.markeredgecolor);
     line->markeredgewidth = opts.markeredgewidth.value_or(rc().number("lines.markeredgewidth"));
     line->alpha = opts.alpha;
     line->zorder = opts.zorder.value_or(2.0);
@@ -153,14 +151,13 @@ PathCollection& Axes::scatter(std::span<const double> x, std::span<const double>
         }
         pc->facecolor = pc->facecolors.front(); // legend swatch color
     }
-    const std::string_view edge_spec =
-        opts.edgecolors.empty() ? std::string_view(rc().str("scatter.edgecolors"))
-                                : opts.edgecolors;
+    const std::string_view edge_spec = opts.edgecolors.empty()
+                                           ? std::string_view(rc().str("scatter.edgecolors"))
+                                           : opts.edgecolors;
     pc->edge_follows_face = edge_spec == "face";
     pc->edgecolor = pc->edge_follows_face ? face : to_color(edge_spec);
-    pc->marker =
-        &get_marker(opts.marker.empty() ? std::string_view(rc().str("scatter.marker"))
-                                        : opts.marker);
+    pc->marker = &get_marker(opts.marker.empty() ? std::string_view(rc().str("scatter.marker"))
+                                                 : opts.marker);
     pc->linewidth = opts.linewidths.value_or(1.0);
     pc->alpha = opts.alpha;
     pc->zorder = opts.zorder.value_or(1.0);
@@ -222,8 +219,7 @@ Legend& Axes::legend(const LegendOpts& opts) {
     return *legend_;
 }
 
-void Axes::collect_legend_avoidance(std::vector<std::vector<Point>>& lines_px,
-                                    Size canvas) const {
+void Axes::collect_legend_avoidance(std::vector<std::vector<Point>>& lines_px, Size canvas) const {
     const Affine2D tf = trans_data(canvas);
     for (const auto& child : children_) {
         std::vector<Point> pts;
@@ -319,8 +315,8 @@ std::vector<Rectangle*> Axes::barh(std::span<const double> y, std::span<const do
     std::vector<Rectangle*> bars;
     bars.reserve(y.size());
     for (size_t i = 0; i < y.size(); ++i) {
-        auto r = std::make_unique<Rectangle>(opts.bottom, y[i] - bar_height / 2.0, width[i],
-                                             bar_height);
+        auto r =
+            std::make_unique<Rectangle>(opts.bottom, y[i] - bar_height / 2.0, width[i], bar_height);
         r->facecolor = face;
         r->edgecolor = edge;
         r->linewidth = opts.linewidth.value_or(1.0);
@@ -370,10 +366,9 @@ HistResult Axes::hist(std::span<const double> data, const HistOpts& opts) {
             continue;
         }
         const auto it = std::upper_bound(edges.begin(), edges.end(), v);
-        const size_t idx =
-            std::min(counts.size() - 1,
-                     static_cast<size_t>(std::max<std::ptrdiff_t>(
-                         0, std::distance(edges.begin(), it) - 1)));
+        const size_t idx = std::min(
+            counts.size() - 1,
+            static_cast<size_t>(std::max<std::ptrdiff_t>(0, std::distance(edges.begin(), it) - 1)));
         counts[idx] += 1.0;
     }
 
@@ -505,8 +500,7 @@ Rectangle& Axes::axvspan(double xmin, double xmax, const FillOpts& opts) {
     return ref;
 }
 
-Line2D& Axes::hlines(std::span<const double> y, double xmin, double xmax,
-                     const LineOpts& opts) {
+Line2D& Axes::hlines(std::span<const double> y, double xmin, double xmax, const LineOpts& opts) {
     // One artist: NaN-gapped segments (mpl uses a LineCollection).
     const double nan = std::numeric_limits<double>::quiet_NaN();
     std::vector<double> xs;
@@ -518,8 +512,7 @@ Line2D& Axes::hlines(std::span<const double> y, double xmin, double xmax,
     return plot(xs, ys, "", opts);
 }
 
-Line2D& Axes::vlines(std::span<const double> x, double ymin, double ymax,
-                     const LineOpts& opts) {
+Line2D& Axes::vlines(std::span<const double> x, double ymin, double ymax, const LineOpts& opts) {
     const double nan = std::numeric_limits<double>::quiet_NaN();
     std::vector<double> xs;
     std::vector<double> ys;
@@ -588,8 +581,7 @@ ErrorbarResult Axes::errorbar(std::span<const double> x, std::span<const double>
                 cap_y1.push_back(y[i]);
             }
         }
-        auto& bars = plot(sx, sy, "",
-                          LineOpts{.linewidth = elw, .alpha = opts.alpha});
+        auto& bars = plot(sx, sy, "", LineOpts{.linewidth = elw, .alpha = opts.alpha});
         bars.color = ecolor;
         result.barlines.push_back(&bars);
         if (capsize > 0) { // mpl caps are the '_' / '|' markers, 2*capsize points wide
@@ -814,16 +806,14 @@ void Axes::set_ylim(double bottom, double top) {
 
 void Axes::join_share_x(const std::shared_ptr<ShareGroup>& group) {
     share_x_ = group;
-    if (std::find(group->members.begin(), group->members.end(), this) ==
-        group->members.end()) {
+    if (std::find(group->members.begin(), group->members.end(), this) == group->members.end()) {
         group->members.push_back(this);
     }
 }
 
 void Axes::join_share_y(const std::shared_ptr<ShareGroup>& group) {
     share_y_ = group;
-    if (std::find(group->members.begin(), group->members.end(), this) ==
-        group->members.end()) {
+    if (std::find(group->members.begin(), group->members.end(), this) == group->members.end()) {
         group->members.push_back(this);
     }
 }
@@ -876,7 +866,9 @@ Axes& Axes::twiny() {
     return twin;
 }
 
-Color Axes::next_cycle_color() { return cycle_[cycle_index_++ % cycle_.size()]; }
+Color Axes::next_cycle_color() {
+    return cycle_[cycle_index_++ % cycle_.size()];
+}
 
 void Axes::track_minpos(std::span<const Point> pts) {
     for (const Point& p : pts) {
@@ -966,8 +958,8 @@ void Axes::autoscale_view() {
         return std::pair{out_lo, out_hi};
     };
     if (autoscale_x_ && dx0 <= dx1) {
-        std::tie(vx0_, vx1_) = apply(dx0, dx1, margin_x_, sticky_x_, xaxis_.major_locator(),
-                                     xscale_, minpos_x_);
+        std::tie(vx0_, vx1_) =
+            apply(dx0, dx1, margin_x_, sticky_x_, xaxis_.major_locator(), xscale_, minpos_x_);
         if (share_x_) { // members stay in lockstep without recomputing
             for (Axes* ax : share_x_->members) {
                 ax->vx0_ = vx0_;
@@ -976,8 +968,8 @@ void Axes::autoscale_view() {
         }
     }
     if (autoscale_y_ && dy0 <= dy1) {
-        std::tie(vy0_, vy1_) = apply(dy0, dy1, margin_y_, sticky_y_, yaxis_.major_locator(),
-                                     yscale_, minpos_y_);
+        std::tie(vy0_, vy1_) =
+            apply(dy0, dy1, margin_y_, sticky_y_, yaxis_.major_locator(), yscale_, minpos_y_);
         if (share_y_) {
             for (Axes* ax : share_y_->members) {
                 ax->vy0_ = vy0_;
@@ -1136,8 +1128,7 @@ void Axes::set_aspect(std::string_view mode) {
     }
 }
 
-AxesImage& Axes::imshow(std::span<const double> data, int rows, int cols,
-                        const ImshowOpts& opts) {
+AxesImage& Axes::imshow(std::span<const double> data, int rows, int cols, const ImshowOpts& opts) {
     if (rows <= 0 || cols <= 0 ||
         data.size() != static_cast<size_t>(rows) * static_cast<size_t>(cols)) {
         throw ValueError("imshow: data must be rows*cols values");
@@ -1200,8 +1191,6 @@ AxesImage& Axes::imshow(std::span<const double> data, int rows, int cols,
     return ref;
 }
 
-
-
 Affine2D Axes::trans_data(Size canvas) const {
     // Nonlinear scales: the affine maps scale-space -> px; artists pre-map
     // their coordinates through scale_point (DESIGN §4).
@@ -1240,8 +1229,7 @@ void Axes::draw(Renderer& renderer) {
     if (!figure_->transparent_render() && !axis_off_ && !patch_off_) {
         GraphicsContext patch_gc;
         patch_gc.color.a = 0; // no stroke
-        renderer.draw_path(patch_gc, rect_path, Affine2D::identity(),
-                           rc().color("axes.facecolor"));
+        renderer.draw_path(patch_gc, rect_path, Affine2D::identity(), rc().color("axes.facecolor"));
     }
 
     // Ticks are computed at draw time from the current view (DESIGN §3).
@@ -1298,8 +1286,7 @@ void Axes::draw(Renderer& renderer) {
         renderer.close_group();
         if (show_x_axis_) {
             xaxis_.draw_ticks(renderer, *this, xticks, xaxis_top_, show_x_ticklabels_);
-            xaxis_.draw_minor_ticks(renderer, *this, xaxis_.compute_minor_ticks(*this),
-                                    xaxis_top_);
+            xaxis_.draw_minor_ticks(renderer, *this, xaxis_.compute_minor_ticks(*this), xaxis_top_);
         }
         if (show_y_axis_) {
             yaxis_.draw_ticks(renderer, *this, yticks, yaxis_.ticks_far_side(), show_y_ticklabels_);
@@ -1321,8 +1308,7 @@ void Axes::draw(Renderer& renderer) {
     const double labelpad = rc().number("axes.labelpad") * ppt;
     if (!xlabel_.text.empty() && show_x_axis_) {
         // beyond the x tick label block (ascent+descent)
-        const double tick_label_h =
-            fm.ascent(tick_label_em) + fm.descent(tick_label_em);
+        const double tick_label_h = fm.ascent(tick_label_em) + fm.descent(tick_label_em);
         const double off = tick_out + tick_label_h + labelpad;
         xlabel_.position = {cx, xaxis_top_ ? bpx.y1() + off : bpx.y0() - off};
         xlabel_.va = xaxis_top_ ? VAlign::bottom : VAlign::top;
@@ -1354,10 +1340,9 @@ void Axes::draw(Renderer& renderer) {
                                xticks.offset_text, offset_font, 0.0, HAlign::right, VAlign::top);
         }
         if (!yticks.offset_text.empty() && show_y_axis_) {
-            renderer.draw_text(offset_gc,
-                               {yaxis_.ticks_far_side() ? bpx.x1() : bpx.x0(), bpx.y1() + 2.0 * ppt},
-                               yticks.offset_text, offset_font, 0.0, HAlign::left,
-                               VAlign::bottom);
+            renderer.draw_text(
+                offset_gc, {yaxis_.ticks_far_side() ? bpx.x1() : bpx.x0(), bpx.y1() + 2.0 * ppt},
+                yticks.offset_text, offset_font, 0.0, HAlign::left, VAlign::bottom);
         }
     }
     renderer.close_group();

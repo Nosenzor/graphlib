@@ -30,8 +30,8 @@ PathCollection& scatter(std::span<const double> x, std::span<const double> y,
 Legend& legend(const LegendOpts& opts = {});
 std::vector<Rectangle*> bar(std::span<const double> x, std::span<const double> height,
                             const BarOpts& opts = {});
-std::vector<Rectangle*> bar(const std::vector<std::string>& labels,
-                            std::span<const double> height, const BarOpts& opts = {});
+std::vector<Rectangle*> bar(const std::vector<std::string>& labels, std::span<const double> height,
+                            const BarOpts& opts = {});
 std::vector<Rectangle*> barh(std::span<const double> y, std::span<const double> width,
                              const BarOpts& opts = {});
 HistResult hist(std::span<const double> data, const HistOpts& opts = {});
@@ -50,12 +50,11 @@ Line2D& vlines(std::span<const double> x, double ymin, double ymax, const LineOp
 ErrorbarResult errorbar(std::span<const double> x, std::span<const double> y,
                         const ErrorbarOpts& opts = {});
 PieResult pie(std::span<const double> sizes, const PieOpts& opts = {});
-AxesImage& imshow(std::span<const double> data, int rows, int cols,
-                  const ImshowOpts& opts = {});
+AxesImage& imshow(std::span<const double> data, int rows, int cols, const ImshowOpts& opts = {});
 QuadMesh& pcolormesh(std::span<const double> x_edges, std::span<const double> y_edges,
                      std::span<const double> values, const PcolorOpts& opts = {});
-ContourSet& contour(std::span<const double> x, std::span<const double> y,
-                    std::span<const double> z, const ContourOpts& opts = {});
+ContourSet& contour(std::span<const double> x, std::span<const double> y, std::span<const double> z,
+                    const ContourOpts& opts = {});
 ContourSet& contourf(std::span<const double> x, std::span<const double> y,
                      std::span<const double> z, const ContourOpts& opts = {});
 

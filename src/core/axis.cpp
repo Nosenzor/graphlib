@@ -40,8 +40,8 @@ std::vector<double> Axis::compute_minor_ticks(const Axes& axes) const {
     return out;
 }
 
-void Axis::draw_minor_ticks(Renderer& renderer, const Axes& axes,
-                            const std::vector<double>& locs, bool far_side) const {
+void Axis::draw_minor_ticks(Renderer& renderer, const Axes& axes, const std::vector<double>& locs,
+                            bool far_side) const {
     if (locs.empty()) {
         return;
     }
@@ -77,8 +77,7 @@ void Axis::draw_minor_ticks(Renderer& renderer, const Axes& axes,
 }
 
 int Axis::tick_space(Kind kind, double length_pt, double label_fontsize_pt) {
-    const double size =
-        kind == Kind::x ? label_fontsize_pt * 3 : label_fontsize_pt * 2;
+    const double size = kind == Kind::x ? label_fontsize_pt * 3 : label_fontsize_pt * 2;
     if (size <= 0) {
         return std::numeric_limits<int>::max();
     }
@@ -89,8 +88,8 @@ Axis::TickData Axis::compute_ticks(const Axes& axes) const {
     const auto [v0, v1] = kind_ == Kind::x ? axes.get_xlim() : axes.get_ylim();
     // Tick density depends on physical length only (inches x 72), never on dpi.
     const auto figsize = axes.figure().figsize;
-    const double length_in = kind_ == Kind::x ? axes.position.width() * figsize[0]
-                                              : axes.position.height() * figsize[1];
+    const double length_in =
+        kind_ == Kind::x ? axes.position.width() * figsize[0] : axes.position.height() * figsize[1];
     locator_->set_tick_space(
         tick_space(kind_, length_in * 72.0, rc().fontsize(rc_key(kind_, "labelsize"))));
     if (auto* log_loc = dynamic_cast<LogLocator*>(locator_.get())) {

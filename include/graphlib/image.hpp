@@ -16,14 +16,14 @@ class Axes;
 
 /// kwargs of Axes::imshow.
 struct ImshowOpts {
-    std::string_view cmap{};                        // rc image.cmap = 'viridis'
-    std::optional<double> vmin{};                   // default: finite data min
-    std::optional<double> vmax{};                   // default: finite data max
-    std::string_view origin{};                      // rc image.origin = 'upper'
-    std::optional<std::array<double, 4>> extent{};  // left, right, bottom, top
-    std::string_view interpolation{};               // 'nearest' (mpl 'auto' -> nearest, D12)
+    std::string_view cmap{};                       // rc image.cmap = 'viridis'
+    std::optional<double> vmin{};                  // default: finite data min
+    std::optional<double> vmax{};                  // default: finite data max
+    std::string_view origin{};                     // rc image.origin = 'upper'
+    std::optional<std::array<double, 4>> extent{}; // left, right, bottom, top
+    std::string_view interpolation{};              // 'nearest' (mpl 'auto' -> nearest, D12)
     std::optional<double> alpha{};
-    std::string_view aspect{};                      // rc image.aspect = 'equal'
+    std::string_view aspect{}; // rc image.aspect = 'equal'
 };
 
 /// An image with pixels on a regular grid, attached to an Axes.
@@ -37,8 +37,8 @@ public:
     const Colormap* cmap = nullptr;
     double vmin = 0.0;
     double vmax = 1.0;
-    bool origin_upper = true;             // data[0][0] at the top-left
-    std::array<double, 4> extent{};       // data coords: left, right, bottom, top
+    bool origin_upper = true;       // data[0][0] at the top-left
+    std::array<double, 4> extent{}; // data coords: left, right, bottom, top
     Interp interpolation = Interp::nearest;
 
     Axes* axes = nullptr;

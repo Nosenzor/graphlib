@@ -27,9 +27,17 @@ constexpr double kBorderAxesPad = 0.5;
 // [_, NE, NW, SW, SE, E, W, E, S, N, C] — 'right'(5) and 'center right'(7)
 // both anchor East, an mpl quirk kept as-is.
 enum class Anchor { NE, NW, SW, SE, E, W, S, N, C };
-constexpr std::array<Anchor, 11> kAnchors = {Anchor::C /*unused slot 0*/, Anchor::NE, Anchor::NW,
-                                             Anchor::SW, Anchor::SE,      Anchor::E,  Anchor::W,
-                                             Anchor::E,  Anchor::S,       Anchor::N,  Anchor::C};
+constexpr std::array<Anchor, 11> kAnchors = {Anchor::C /*unused slot 0*/,
+                                             Anchor::NE,
+                                             Anchor::NW,
+                                             Anchor::SW,
+                                             Anchor::SE,
+                                             Anchor::E,
+                                             Anchor::W,
+                                             Anchor::E,
+                                             Anchor::S,
+                                             Anchor::N,
+                                             Anchor::C};
 
 Point anchored_origin(Anchor a, double w, double h, const Bbox& container) {
     double x = 0;
@@ -88,7 +96,7 @@ bool segment_intersects_bbox(Point p, Point q, const Bbox& box) {
 
 LegendLoc Legend::parse_loc(std::string_view loc) {
     static constexpr std::array<std::string_view, 11> names = {
-        "best",        "upper right",  "upper left", "lower left",   "lower right", "right",
+        "best",        "upper right",  "upper left",   "lower left",   "lower right", "right",
         "center left", "center right", "lower center", "upper center", "center"};
     for (size_t i = 0; i < names.size(); ++i) {
         if (loc == names[i]) {
@@ -156,8 +164,7 @@ void Legend::draw(Renderer& renderer) {
             }
         }
     } else {
-        origin =
-            anchored_origin(kAnchors[static_cast<size_t>(loc_code)], width, height, container);
+        origin = anchored_origin(kAnchors[static_cast<size_t>(loc_code)], width, height, container);
     }
 
     // ---- draw ----
@@ -216,10 +223,9 @@ void Legend::draw(Renderer& renderer) {
                 renderer.points_to_pixels(e.markersize) * e.marker_scale; // rc legend.markerscale
             Path pos;
             pos.move_to(hx0 + handle_len / 2.0, row_center);
-            renderer.draw_markers(mgc, e.marker->path, Affine2D::scaling(s, s), pos,
-                                  Affine2D::identity(),
-                                  e.marker->filled ? std::optional(e.markerfacecolor)
-                                                   : std::nullopt);
+            renderer.draw_markers(
+                mgc, e.marker->path, Affine2D::scaling(s, s), pos, Affine2D::identity(),
+                e.marker->filled ? std::optional(e.markerfacecolor) : std::nullopt);
         }
         GraphicsContext text_gc;
         text_gc.color = rc().color("text.color"); // rc legend.labelcolor 'None' -> text.color

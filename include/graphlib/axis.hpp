@@ -53,8 +53,8 @@ public:
     /// Minor tick locations for the current view (empty without a minor locator).
     [[nodiscard]] std::vector<double> compute_minor_ticks(const Axes& axes) const;
     /// Minor tick marks only (rc {x,y}tick.minor.*; never labeled in v0.3).
-    void draw_minor_ticks(Renderer& renderer, const Axes& axes,
-                          const std::vector<double>& locs, bool far_side = false) const;
+    void draw_minor_ticks(Renderer& renderer, const Axes& axes, const std::vector<double>& locs,
+                          bool far_side = false) const;
 
     /// Port of X/YAxis.get_tick_space: how many labels fit along `length_pt`
     /// (heuristic: label aspect 3:1 on x, spacing 2 on y).

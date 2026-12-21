@@ -23,7 +23,8 @@ class Path {
 public:
     Path() = default;
     explicit Path(std::vector<Point> vertices) : vertices_(std::move(vertices)) {}
-    Path(std::vector<Point> vertices, std::vector<PathCode> codes); // throws ValueError on size mismatch
+    Path(std::vector<Point> vertices,
+         std::vector<PathCode> codes); // throws ValueError on size mismatch
 
     /// Polyline from x/y spans; NaN in either coordinate opens a gap (mpl behavior).
     /// Throws ValueError if x and y differ in length.

@@ -20,7 +20,7 @@ int main() {
     plt::plot(x, shifted(2), "g^");   // marker only: no line
     plt::plot(x, shifted(4), "C4s-"); // cycle color 4, squares, solid
     plt::plot(x, shifted(6), "k:D");
-    plt::plot(shifted(9), "b*-");     // y-only overload: x = 0..N-1
+    plt::plot(shifted(9), "b*-"); // y-only overload: x = 0..N-1
     plt::title("Format strings: \"r--o\", \"g^\", \"C4s-\", \"k:D\", \"b*-\"");
     plt::savefig("fmt_and_markers.svg");
     return 0;

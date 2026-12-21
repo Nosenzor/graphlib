@@ -13,8 +13,8 @@ TEST_CASE("fill_between builds the forward+backward polygon", "[fill]") {
     const std::vector<double> y1{1.0, 2.0, 1.5};
     Polygon& poly = ax.fill_between(x, y1, {.alpha = 0.4, .label = "band"});
     REQUIRE(poly.points.size() == 6);
-    CHECK(poly.points[0].y == 1.0);  // forward along y1
-    CHECK(poly.points[3].y == 0.0);  // back along the baseline
+    CHECK(poly.points[0].y == 1.0); // forward along y1
+    CHECK(poly.points[3].y == 0.0); // back along the baseline
     CHECK(poly.edgecolor == Color::none());
     const auto [y0, yy1] = ax.get_ylim();
     CHECK(y0 < 0.0); // baseline joins the data limits

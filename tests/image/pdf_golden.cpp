@@ -28,8 +28,8 @@ void check_pdf_golden(const std::string& name, const Figure& fig) {
     fig.draw(renderer);
     const std::string got = renderer.finalize();
 
-    const fs::path baseline = fs::path(GRAPHLIB_TESTS_DIR) / "image" / "baselines" / "pdf" /
-                              (name + ".pdf");
+    const fs::path baseline =
+        fs::path(GRAPHLIB_TESTS_DIR) / "image" / "baselines" / "pdf" / (name + ".pdf");
     if (std::getenv("GRAPHLIB_UPDATE_BASELINES") != nullptr) {
         fs::create_directories(baseline.parent_path());
         std::ofstream(baseline, std::ios::binary) << got;

@@ -23,11 +23,11 @@ TEST_CASE("to_color matches the matplotlib oracle on every grammar form", "[colo
 TEST_CASE("to_color rejects invalid specs like matplotlib", "[color]") {
     CHECK_THROWS_AS(to_color("bogus"), ValueError);
     CHECK_THROWS_AS(to_color(""), ValueError);
-    CHECK_THROWS_AS(to_color("#12345"), ValueError);   // 5 hex digits
-    CHECK_THROWS_AS(to_color("#1f77bg"), ValueError);  // non-hex digit
-    CHECK_THROWS_AS(to_color("2.5"), ValueError);      // gray out of [0,1]
-    CHECK_THROWS_AS(to_color("C"), ValueError);        // 'C' needs digits
-    CHECK_THROWS_AS(to_color("R"), ValueError);        // single letters are case-sensitive
+    CHECK_THROWS_AS(to_color("#12345"), ValueError);  // 5 hex digits
+    CHECK_THROWS_AS(to_color("#1f77bg"), ValueError); // non-hex digit
+    CHECK_THROWS_AS(to_color("2.5"), ValueError);     // gray out of [0,1]
+    CHECK_THROWS_AS(to_color("C"), ValueError);       // 'C' needs digits
+    CHECK_THROWS_AS(to_color("R"), ValueError);       // single letters are case-sensitive
 }
 
 TEST_CASE("is_color_like", "[color]") {

@@ -70,8 +70,8 @@ ArrowGeometry build_arrow(Point posA, Point posB, const std::optional<Bbox>& pat
     // Shrink circles centered on the (clipped) endpoints; skipped when the
     // whole remaining path lies inside the circle (mpl behavior).
     const auto pull = [](Point& p, const Point& toward, double r) {
-        const double d = std::sqrt((toward.x - p.x) * (toward.x - p.x) +
-                                   (toward.y - p.y) * (toward.y - p.y));
+        const double d =
+            std::sqrt((toward.x - p.x) * (toward.x - p.x) + (toward.y - p.y) * (toward.y - p.y));
         if (r > 0.0 && d > r) {
             p = {p.x + (toward.x - p.x) * r / d, p.y + (toward.y - p.y) * r / d};
         }
@@ -91,8 +91,7 @@ ArrowGeometry build_arrow(Point posA, Point posB, const std::optional<Bbox>& pat
     // cap does not overshoot the tip.
     const double head_length = 0.4 * mutation_px; // _Curve defaults
     const double head_width = 0.2 * mutation_px;
-    const double head_dist =
-        std::sqrt(head_length * head_length + head_width * head_width);
+    const double head_dist = std::sqrt(head_length * head_length + head_width * head_width);
     const double cos_t = head_length / head_dist;
     const double sin_t = head_width / head_dist;
 
@@ -136,8 +135,7 @@ void Annotation::draw(Renderer& renderer) {
                         canvas.height};
         case CoordSys::offset_points:
         default:
-            return {ref.x + renderer.points_to_pixels(p.x),
-                    ref.y + renderer.points_to_pixels(p.y)};
+            return {ref.x + renderer.points_to_pixels(p.x), ref.y + renderer.points_to_pixels(p.y)};
         }
     };
     const Point xy_px = to_display(xy, xycoords, {});
@@ -241,10 +239,10 @@ void Annotation::draw(Renderer& renderer) {
         const double ms_px =
             renderer.points_to_pixels(props.mutation_scale.value_or(text.fontsize));
         const double lw_pt = props.linewidth.value_or(rc().number("patch.linewidth"));
-        const detail::ArrowGeometry geom = detail::build_arrow(
-            begin, xy_px, patchA, renderer.points_to_pixels(props.shrinkA),
-            renderer.points_to_pixels(props.shrinkB), style, ms_px,
-            renderer.points_to_pixels(lw_pt));
+        const detail::ArrowGeometry geom =
+            detail::build_arrow(begin, xy_px, patchA, renderer.points_to_pixels(props.shrinkA),
+                                renderer.points_to_pixels(props.shrinkB), style, ms_px,
+                                renderer.points_to_pixels(lw_pt));
 
         GraphicsContext gc;
         gc.color = props.color.empty() ? rc().color("patch.edgecolor") : to_color(props.color);
@@ -268,8 +266,7 @@ void Annotation::draw(Renderer& renderer) {
             std::optional<Color> face;
             if (geom.head_filled) {
                 head.close_subpath();
-                face = props.color.empty() ? rc().color("patch.facecolor")
-                                           : to_color(props.color);
+                face = props.color.empty() ? rc().color("patch.facecolor") : to_color(props.color);
                 if (alpha) {
                     face->a = *alpha;
                 }
@@ -282,11 +279,10 @@ void Annotation::draw(Renderer& renderer) {
     if (box_path) {
         const TextBboxProps& bp = *bbox_props;
         GraphicsContext box_gc;
-        box_gc.color = bp.edgecolor.empty() ? rc().color("patch.edgecolor")
-                                            : to_color(bp.edgecolor);
+        box_gc.color =
+            bp.edgecolor.empty() ? rc().color("patch.edgecolor") : to_color(bp.edgecolor);
         box_gc.linewidth = bp.linewidth.value_or(rc().number("patch.linewidth"));
-        Color face = bp.facecolor.empty() ? rc().color("patch.facecolor")
-                                          : to_color(bp.facecolor);
+        Color face = bp.facecolor.empty() ? rc().color("patch.facecolor") : to_color(bp.facecolor);
         box_gc.color.a *= bp.alpha * alpha.value_or(1.0);
         face.a *= bp.alpha * alpha.value_or(1.0);
         renderer.open_group("annotation-bbox");

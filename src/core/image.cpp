@@ -27,13 +27,11 @@ void AxesImage::draw(Renderer& renderer) {
         // ImageBuffer row 0 is the top; origin 'upper' puts data row 0 there.
         const int src_row = origin_upper ? r : rows - 1 - r;
         for (int c = 0; c < cols; ++c) {
-            const double v =
-                data[static_cast<size_t>(src_row) * static_cast<size_t>(cols) +
-                     static_cast<size_t>(c)];
+            const double v = data[static_cast<size_t>(src_row) * static_cast<size_t>(cols) +
+                                  static_cast<size_t>(c)];
             const Color col = (*cmap)(std::isnan(v) ? v : norm(v));
-            const size_t o = (static_cast<size_t>(r) * static_cast<size_t>(cols) +
-                              static_cast<size_t>(c)) *
-                             4;
+            const size_t o =
+                (static_cast<size_t>(r) * static_cast<size_t>(cols) + static_cast<size_t>(c)) * 4;
             buf.rgba[o + 0] = static_cast<unsigned char>(std::lround(col.r * 255.0));
             buf.rgba[o + 1] = static_cast<unsigned char>(std::lround(col.g * 255.0));
             buf.rgba[o + 2] = static_cast<unsigned char>(std::lround(col.b * 255.0));

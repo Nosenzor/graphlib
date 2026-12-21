@@ -50,8 +50,7 @@ public:
     // ---- per-glyph access (mathtext layout) ----
     [[nodiscard]] GlyphMetrics glyph_metrics(char32_t cp, double em_px, FaceId face) const;
     /// Append the glyph outline with its origin at pen (x, y), y-up.
-    void append_glyph(Path& out, char32_t cp, double x, double y, double em_px,
-                      FaceId face) const;
+    void append_glyph(Path& out, char32_t cp, double x, double y, double em_px, FaceId face) const;
     /// Kerning adjustment between two codepoints of the same face, px.
     [[nodiscard]] double kern(char32_t a, char32_t b, double em_px, FaceId face) const;
     /// DejaVu Sans x-height (PCLT table value mpl's mathtext layout keys on).

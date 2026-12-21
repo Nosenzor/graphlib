@@ -109,11 +109,11 @@ std::string strf(const CivilTime& t, std::string_view fmt) {
 constexpr int kMinTicks = 5;
 const std::vector<std::vector<long>> kIntervald = {
     {1, 2, 4, 5, 10, 20, 40, 50, 100, 200, 400, 500, 1000, 2000, 4000, 5000, 10000}, // years
-    {1, 2, 3, 4, 6},                                                                  // months
-    {1, 2, 4, 7, 14},                                                                 // days
-    {1, 2, 3, 4, 6, 12},                                                              // hours
-    {1, 5, 10, 15, 30},                                                               // minutes
-    {1, 5, 10, 15, 30},                                                               // seconds
+    {1, 2, 3, 4, 6},                                                                 // months
+    {1, 2, 4, 7, 14},                                                                // days
+    {1, 2, 3, 4, 6, 12},                                                             // hours
+    {1, 5, 10, 15, 30},                                                              // minutes
+    {1, 5, 10, 15, 30},                                                              // seconds
 };
 constexpr std::array<int, 6> kMaxTicks = {11, 12, 11, 12, 11, 11};
 
@@ -176,12 +176,10 @@ std::vector<double> AutoDateLocator::tick_values(double vmin, double vmax) const
     constexpr double kEps = 1e-9; // FP guard for the inclusive endpoints
     std::vector<double> ticks;
     if (level == 0) {
-        const long ymin =
-            std::max(c0.year - (((c0.year % interval) + interval) % interval), 1L);
-        const long ymax =
-            std::min(c1.year + ((interval - (((c1.year % interval) + interval) % interval)) %
-                                interval),
-                     9999L);
+        const long ymin = std::max(c0.year - (((c0.year % interval) + interval) % interval), 1L);
+        const long ymax = std::min(
+            c1.year + ((interval - (((c1.year % interval) + interval) % interval)) % interval),
+            9999L);
         for (long y = ymin; y <= ymax; y += interval) {
             ticks.push_back(date2num(year_month_day{year{static_cast<int>(y)}, month{1}, day{1}}));
         }
@@ -191,8 +189,8 @@ std::vector<double> AutoDateLocator::tick_values(double vmin, double vmax) const
                 if ((m - 1) % static_cast<unsigned>(interval) != 0) {
                     continue;
                 }
-                const double t = date2num(
-                    year_month_day{year{static_cast<int>(y)}, month{m}, day{1}});
+                const double t =
+                    date2num(year_month_day{year{static_cast<int>(y)}, month{m}, day{1}});
                 if (t >= vmin - kEps && t <= vmax + kEps) {
                     ticks.push_back(t);
                 }
@@ -217,8 +215,9 @@ std::vector<double> AutoDateLocator::tick_values(double vmin, double vmax) const
             }
         }
     } else { // sub-day units: whole multiples of the interval within each day
-        const double unit_days =
-            level == 3 ? 1.0 / 24.0 : level == 4 ? 1.0 / (24.0 * 60.0) : 1.0 / 86400.0;
+        const double unit_days = level == 3   ? 1.0 / 24.0
+                                 : level == 4 ? 1.0 / (24.0 * 60.0)
+                                              : 1.0 / 86400.0;
         const double step = unit_days * static_cast<double>(interval);
         for (double k = std::ceil((vmin - kEps) / step);; k += 1.0) {
             const double t = k * step;
@@ -312,9 +311,8 @@ std::vector<std::string> ConciseDateFormatter::format_ticks(std::span<const doub
                                            : std::floor(t.second);
         const bool zero = a.level == 5 ? (std::floor(t.second) == 0.0)
                                        : comp == zerovals[static_cast<size_t>(a.level)];
-        const std::string_view fmt =
-            zero ? kZeroFormats[static_cast<size_t>(a.level)]
-                 : kFormats[static_cast<size_t>(a.level)];
+        const std::string_view fmt = zero ? kZeroFormats[static_cast<size_t>(a.level)]
+                                          : kFormats[static_cast<size_t>(a.level)];
         labels.push_back(strf(t, fmt));
     }
     return labels;

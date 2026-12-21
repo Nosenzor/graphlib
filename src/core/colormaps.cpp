@@ -20,8 +20,8 @@ struct CmapDef {
 
 Color unpack(std::uint32_t rgb) {
     return {static_cast<double>((rgb >> 16) & 0xFF) / 255.0,
-            static_cast<double>((rgb >> 8) & 0xFF) / 255.0,
-            static_cast<double>(rgb & 0xFF) / 255.0, 1.0};
+            static_cast<double>((rgb >> 8) & 0xFF) / 255.0, static_cast<double>(rgb & 0xFF) / 255.0,
+            1.0};
 }
 
 } // namespace

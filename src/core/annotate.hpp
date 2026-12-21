@@ -21,9 +21,9 @@ struct ArrowStyleSpec {
 ArrowStyleSpec parse_arrowstyle(std::string_view style);
 
 struct ArrowGeometry {
-    Point tail_begin;         // after patchA clip + shrinkA
-    Point tail_end;           // posB after shrinkB (and head overshoot pad)
-    std::vector<Point> head;  // empty, or 3 barb points (open) / triangle (filled)
+    Point tail_begin;        // after patchA clip + shrinkA
+    Point tail_end;          // posB after shrinkB (and head overshoot pad)
+    std::vector<Point> head; // empty, or 3 barb points (open) / triangle (filled)
     bool head_filled = false;
 };
 

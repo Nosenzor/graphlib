@@ -14,10 +14,16 @@ namespace {
 }
 } // namespace
 
-void show(const std::vector<Figure*>&) { unavailable(); }
+void show(const std::vector<Figure*>&) {
+    unavailable();
+}
 
-bool pause(const std::vector<Figure*>&, double) { unavailable(); }
+bool pause(const std::vector<Figure*>&, double) {
+    unavailable();
+}
 
-bool interactive_available() { return false; }
+bool interactive_available() {
+    return false;
+}
 
 } // namespace graphlib::backend

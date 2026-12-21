@@ -86,7 +86,9 @@ const FontManager& FontManager::instance() {
     return fm;
 }
 
-const FontManager::Face& FontManager::face(bool bold) const { return faces_[bold ? 1 : 0]; }
+const FontManager::Face& FontManager::face(bool bold) const {
+    return faces_[bold ? 1 : 0];
+}
 
 const FontManager::Face& FontManager::face_by_id(FaceId id) const {
     return faces_[static_cast<size_t>(id)];

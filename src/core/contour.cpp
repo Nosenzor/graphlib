@@ -98,10 +98,8 @@ Path ContourSet::threshold_fill(double level) const {
         for (size_t c = 0; c + 1 < cols(); ++c) {
             // Walk the cell boundary; keep corners above the level and insert
             // interpolated crossings on sign changes (clip-polygon style).
-            const Point corners[4] = {{x[c], y[r]},
-                                      {x[c + 1], y[r]},
-                                      {x[c + 1], y[r + 1]},
-                                      {x[c], y[r + 1]}};
+            const Point corners[4] = {
+                {x[c], y[r]}, {x[c + 1], y[r]}, {x[c + 1], y[r + 1]}, {x[c], y[r + 1]}};
             const double vals[4] = {at(r, c), at(r, c + 1), at(r + 1, c + 1), at(r + 1, c)};
             if (std::isnan(vals[0]) || std::isnan(vals[1]) || std::isnan(vals[2]) ||
                 std::isnan(vals[3])) {
@@ -144,9 +142,9 @@ void ContourSet::draw(Renderer& renderer) {
     const double a_mult = alpha.value_or(1.0);
 
     auto level_color = [&](double representative) {
-        Color col = single_color ? *single_color
-                                 : (cmap != nullptr ? (*cmap)(norm(representative))
-                                                    : Color{0, 0, 0, 1});
+        Color col = single_color
+                        ? *single_color
+                        : (cmap != nullptr ? (*cmap)(norm(representative)) : Color{0, 0, 0, 1});
         col.a *= a_mult;
         return col;
     };

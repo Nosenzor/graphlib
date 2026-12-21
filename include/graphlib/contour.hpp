@@ -16,9 +16,9 @@ class Axes;
 
 /// kwargs of Axes::contour / contourf.
 struct ContourOpts {
-    std::span<const double> levels{}; // explicit; default: MaxNLocator over the data range
-    std::string_view cmap{};          // rc image.cmap = 'viridis'
-    std::string_view colors{};        // single color for all levels (overrides cmap)
+    std::span<const double> levels{};   // explicit; default: MaxNLocator over the data range
+    std::string_view cmap{};            // rc image.cmap = 'viridis'
+    std::string_view colors{};          // single color for all levels (overrides cmap)
     std::optional<double> linewidths{}; // contour lines; rc lines.linewidth
     std::optional<double> alpha{};
 };

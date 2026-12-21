@@ -38,7 +38,9 @@ Figure::Figure(const FigureOpts& opts) {
     facecolor = opts.facecolor.empty() ? rc().color("figure.facecolor") : to_color(opts.facecolor);
 }
 
-Axes& Figure::add_subplot() { return add_subplot(1, 1, 1); }
+Axes& Figure::add_subplot() {
+    return add_subplot(1, 1, 1);
+}
 
 Axes& Figure::add_subplot(int nrows, int ncols, int index) {
     if (index < 1 || index > nrows * ncols) {
@@ -49,9 +51,9 @@ Axes& Figure::add_subplot(int nrows, int ncols, int index) {
     const int col = (index - 1) % ncols;
     Axes& ax = add_axes(gs.cell(row, col));
     // The full-figure cell bounds tight_layout's redistribution.
-    const GridSpec outer(nrows, ncols,
-                         {.left = 0.0, .right = 1.0, .bottom = 0.0, .top = 1.0,
-                          .wspace = 0.0, .hspace = 0.0});
+    const GridSpec outer(
+        nrows, ncols,
+        {.left = 0.0, .right = 1.0, .bottom = 0.0, .top = 1.0, .wspace = 0.0, .hspace = 0.0});
     ax.outer_cell = outer.cell(row, col);
     return ax;
 }
@@ -61,8 +63,7 @@ Axes& Figure::add_axes(Bbox position_fraction) {
     return *axes_.back();
 }
 
-std::vector<std::vector<Axes*>> Figure::subplots(int nrows, int ncols,
-                                                 const SubplotsOpts& opts) {
+std::vector<std::vector<Axes*>> Figure::subplots(int nrows, int ncols, const SubplotsOpts& opts) {
     std::vector<std::vector<Axes*>> grid(static_cast<size_t>(nrows));
     auto share_x = opts.sharex ? std::make_shared<Axes::ShareGroup>() : nullptr;
     auto share_y = opts.sharey ? std::make_shared<Axes::ShareGroup>() : nullptr;
@@ -76,15 +77,16 @@ std::vector<std::vector<Axes*>> Figure::subplots(int nrows, int ncols,
                 ax.join_share_y(share_y);
             }
             // sharex: only the bottom row keeps x labels; sharey: first column.
-            ax.set_tick_label_visibility(!opts.sharex || r == nrows - 1,
-                                         !opts.sharey || c == 0);
+            ax.set_tick_label_visibility(!opts.sharex || r == nrows - 1, !opts.sharey || c == 0);
             grid[static_cast<size_t>(r)].push_back(&ax);
         }
     }
     return grid;
 }
 
-void Figure::suptitle(std::string text) { suptitle_ = std::move(text); }
+void Figure::suptitle(std::string text) {
+    suptitle_ = std::move(text);
+}
 
 void Figure::process_event(Event event, Size canvas) {
     event.figure = this;
@@ -93,8 +95,7 @@ void Figure::process_event(Event event, Size canvas) {
         Axes& ax = **it;
         if (ax.bbox_pixels(canvas).contains({event.x, event.y})) {
             event.inaxes = &ax;
-            const Point data =
-                ax.trans_data(canvas).inverted().apply({event.x, event.y});
+            const Point data = ax.trans_data(canvas).inverted().apply({event.x, event.y});
             const Point p = ax.inverse_scale_point(data); // undo log mapping
             event.xdata = p.x;
             event.ydata = p.y;
@@ -126,7 +127,7 @@ Axes& make_colorbar(Figure& fig, Axes& host, const Colormap& cmap, double vmin, 
                 .extent = {{0.0, 1.0, vmin, vmax}},
                 .interpolation = "nearest",
                 .aspect = "auto"});
-    cax.set_xticks({});     // no x axis on a colorbar
+    cax.set_xticks({});       // no x axis on a colorbar
     cax.yaxis().tick_right(); // values read on the right, like mpl
     if (!opts.label.empty()) {
         cax.set_ylabel(std::string(opts.label));
@@ -136,15 +137,15 @@ Axes& make_colorbar(Figure& fig, Axes& host, const Colormap& cmap, double vmin, 
 } // namespace
 
 Colorbar& Figure::colorbar(const AxesImage& mappable, const ColorbarOpts& opts) {
-    Axes& cax = make_colorbar(*this, *mappable.axes, *mappable.cmap, mappable.vmin,
-                              mappable.vmax, opts);
+    Axes& cax =
+        make_colorbar(*this, *mappable.axes, *mappable.cmap, mappable.vmin, mappable.vmax, opts);
     colorbars_.push_back(std::make_unique<Colorbar>(cax));
     return *colorbars_.back();
 }
 
 Colorbar& Figure::colorbar(const QuadMesh& mappable, const ColorbarOpts& opts) {
-    Axes& cax = make_colorbar(*this, *mappable.axes, *mappable.cmap, mappable.vmin,
-                              mappable.vmax, opts);
+    Axes& cax =
+        make_colorbar(*this, *mappable.axes, *mappable.cmap, mappable.vmin, mappable.vmax, opts);
     colorbars_.push_back(std::make_unique<Colorbar>(cax));
     return *colorbars_.back();
 }

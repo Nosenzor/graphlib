@@ -27,8 +27,8 @@ TEST_CASE("colormap lookups match the matplotlib oracle (60 samples)", "[cmap]")
 TEST_CASE("norms match the matplotlib oracle", "[cmap]") {
     for (const auto& c : fixtures::norm_cases) {
         INFO(c.kind << " [" << c.vmin << "," << c.vmax << "] v=" << c.v);
-        const double got = c.kind == "linear" ? Normalize{c.vmin, c.vmax}(c.v)
-                                              : LogNorm{c.vmin, c.vmax}(c.v);
+        const double got =
+            c.kind == "linear" ? Normalize{c.vmin, c.vmax}(c.v) : LogNorm{c.vmin, c.vmax}(c.v);
         CHECK_THAT(got, WithinAbs(c.out, 1e-12));
     }
 }

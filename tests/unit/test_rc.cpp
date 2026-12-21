@@ -59,8 +59,8 @@ TEST_CASE("style::use applies sheets and artists capture rc at creation", "[rc][
     {
         Figure fig; // captures rc at creation
         CHECK(fig.facecolor == to_color("black"));
-        Line2D& l = fig.add_subplot().plot(std::vector<double>{0.0, 1.0},
-                                           std::vector<double>{0.0, 1.0});
+        Line2D& l =
+            fig.add_subplot().plot(std::vector<double>{0.0, 1.0}, std::vector<double>{0.0, 1.0});
         CHECK(l.color == to_color("#8dd3c7"));
     }
 

@@ -53,6 +53,8 @@ const Marker& get_marker(std::string_view token) {
     throw ValueError("Unrecognized marker style '" + std::string(token) + "'");
 }
 
-bool is_marker_char(char c) { return kAllMarkerChars.find(c) != std::string_view::npos; }
+bool is_marker_char(char c) {
+    return kAllMarkerChars.find(c) != std::string_view::npos;
+}
 
 } // namespace graphlib

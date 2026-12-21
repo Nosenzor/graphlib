@@ -16,15 +16,15 @@
 
 // stb_image_write's zlib compressor (defined in tests-independent stb_impl.cpp);
 // its prototype only exists in the implementation section of the header.
-extern "C" unsigned char* stbi_zlib_compress(unsigned char* data, int data_len,
-                                             int* out_len, int quality);
+extern "C" unsigned char* stbi_zlib_compress(unsigned char* data, int data_len, int* out_len,
+                                             int quality);
 
 #include "../../core/fmt.hpp"
+#include "core/path_simplify.hpp"
 #include "graphlib/errors.hpp"
+#include "graphlib/rc.hpp"
 #include "text/font_manager.hpp"
 #include "text/mathtext.hpp"
-#include "core/path_simplify.hpp"
-#include "graphlib/rc.hpp"
 
 // Embedded by cmake/EmbedResource.cmake from third_party/fonts/.
 extern const unsigned char graphlib_font_dejavu_sans[];
@@ -40,12 +40,14 @@ namespace {
 
 using detail::fmt_trim;
 
-std::string num(double v, int decimals = 2) { return fmt_trim(v, decimals); }
+std::string num(double v, int decimals = 2) {
+    return fmt_trim(v, decimals);
+}
 
 std::string flate(const unsigned char* data, size_t len) {
     int out_len = 0;
-    unsigned char* z = stbi_zlib_compress(const_cast<unsigned char*>(data),
-                                          static_cast<int>(len), &out_len, 8);
+    unsigned char* z =
+        stbi_zlib_compress(const_cast<unsigned char*>(data), static_cast<int>(len), &out_len, 8);
     if (z == nullptr) {
         throw Error("pdf: zlib compression failed");
     }
@@ -153,8 +155,8 @@ std::string PdfRenderer::set_color_ops(const GraphicsContext& gc,
         ops += num(face->r, 3) + " " + num(face->g, 3) + " " + num(face->b, 3) + " rg\n";
     }
     if (gc.color.a > 0.0 && gc.linewidth > 0.0) {
-        ops += num(gc.color.r, 3) + " " + num(gc.color.g, 3) + " " + num(gc.color.b, 3) +
-               " RG\n" + num(points_to_pixels(gc.linewidth), 3) + " w\n";
+        ops += num(gc.color.r, 3) + " " + num(gc.color.g, 3) + " " + num(gc.color.b, 3) + " RG\n" +
+               num(points_to_pixels(gc.linewidth), 3) + " w\n";
         if (!gc.dashes.is_solid()) {
             ops += "[";
             for (size_t i = 0; i < gc.dashes.on_off.size(); ++i) {
@@ -179,8 +181,8 @@ std::string PdfRenderer::set_color_ops(const GraphicsContext& gc,
     return ops;
 }
 
-void PdfRenderer::draw_path(const GraphicsContext& gc, const Path& path,
-                            const Affine2D& transform, const std::optional<Color>& face) {
+void PdfRenderer::draw_path(const GraphicsContext& gc, const Path& path, const Affine2D& transform,
+                            const std::optional<Color>& face) {
     if (path.empty()) {
         return;
     }
@@ -192,8 +194,8 @@ void PdfRenderer::draw_path(const GraphicsContext& gc, const Path& path,
     content_ += "q\n";
     if (gc.clip_rect) {
         const Bbox& r = *gc.clip_rect;
-        content_ += num(r.x0()) + " " + num(r.y0()) + " " + num(r.width()) + " " +
-                    num(r.height()) + " re W n\n";
+        content_ += num(r.x0()) + " " + num(r.y0()) + " " + num(r.width()) + " " + num(r.height()) +
+                    " re W n\n";
     }
     content_ += set_color_ops(gc, face);
 
@@ -267,8 +269,7 @@ void PdfRenderer::draw_path(const GraphicsContext& gc, const Path& path,
 }
 
 void PdfRenderer::draw_text(const GraphicsContext& gc, Point pos, std::string_view text,
-                            const FontProperties& font, double angle_deg, HAlign ha,
-                            VAlign va) {
+                            const FontProperties& font, double angle_deg, HAlign ha, VAlign va) {
     if (text.empty()) {
         return;
     }
@@ -309,8 +310,8 @@ void PdfRenderer::draw_text(const GraphicsContext& gc, Point pos, std::string_vi
     content_ += "q\n";
     if (gc.clip_rect) {
         const Bbox& r = *gc.clip_rect;
-        content_ += num(r.x0()) + " " + num(r.y0()) + " " + num(r.width()) + " " +
-                    num(r.height()) + " re W n\n";
+        content_ += num(r.x0()) + " " + num(r.y0()) + " " + num(r.width()) + " " + num(r.height()) +
+                    " re W n\n";
     }
     if (gc.color.a < 1.0) {
         content_ += "/" + gstate_name(gc.color.a, gc.color.a) + " gs\n";
@@ -359,9 +360,8 @@ void PdfRenderer::draw_text(const GraphicsContext& gc, Point pos, std::string_vi
     content_ += "ET\nQ\n";
 }
 
-void PdfRenderer::draw_image(const GraphicsContext& gc, const Bbox& dest,
-                                            const ImageBuffer& image, Interp interpolation,
-                                            const std::optional<Affine2D>& transform) {
+void PdfRenderer::draw_image(const GraphicsContext& gc, const Bbox& dest, const ImageBuffer& image,
+                             Interp interpolation, const std::optional<Affine2D>& transform) {
     if (transform) {
         throw ValueError("draw_image: affine image transforms are reserved post-1.0");
     }
@@ -393,8 +393,8 @@ void PdfRenderer::draw_image(const GraphicsContext& gc, const Bbox& dest,
     content_ += "q\n";
     if (gc.clip_rect) {
         const Bbox& r = *gc.clip_rect;
-        content_ += num(r.x0()) + " " + num(r.y0()) + " " + num(r.width()) + " " +
-                    num(r.height()) + " re W n\n";
+        content_ += num(r.x0()) + " " + num(r.y0()) + " " + num(r.width()) + " " + num(r.height()) +
+                    " re W n\n";
     }
     content_ += num(dest.width()) + " 0 0 " + num(dest.height()) + " " + num(dest.x0()) + " " +
                 num(dest.y0()) + " cm\n/" + name + " Do\nQ\n";
@@ -418,8 +418,9 @@ std::string PdfRenderer::finalize() const {
         next += 5;
         font_res += " /" + f->res_name + " " + std::to_string(type0) + " 0 R";
 
-        const std::string base = std::string("DejaVuSans") +
-                                 (f->bold ? "-Bold" : f->italic ? "-Oblique" : "");
+        const std::string base = std::string("DejaVuSans") + (f->bold     ? "-Bold"
+                                                              : f->italic ? "-Oblique"
+                                                                          : "");
         objs.push_back("<< /Type /Font /Subtype /Type0 /BaseFont /" + base +
                        " /Encoding /Identity-H /DescendantFonts [" + std::to_string(cidfont) +
                        " 0 R] /ToUnicode " + std::to_string(tounicode) + " 0 R >>");
@@ -429,15 +430,13 @@ std::string PdfRenderer::finalize() const {
             int adv = 0;
             int lsb = 0;
             stbtt_GetGlyphHMetrics(&f->info, gid, &adv, &lsb);
-            w += " " + std::to_string(gid) + " [" + std::to_string(f->to_thousandths(adv)) +
-                 "]";
+            w += " " + std::to_string(gid) + " [" + std::to_string(f->to_thousandths(adv)) + "]";
         }
         w += " ]";
         objs.push_back("<< /Type /Font /Subtype /CIDFontType2 /BaseFont /" + base +
                        " /CIDSystemInfo << /Registry (Adobe) /Ordering (Identity) "
                        "/Supplement 0 >> /FontDescriptor " +
-                       std::to_string(descriptor) + " 0 R /CIDToGIDMap /Identity /W " + w +
-                       " >>");
+                       std::to_string(descriptor) + " 0 R /CIDToGIDMap /Identity /W " + w + " >>");
 
         int x0 = 0;
         int y0 = 0;
@@ -449,13 +448,12 @@ std::string PdfRenderer::finalize() const {
         int gap = 0;
         stbtt_GetFontVMetrics(&f->info, &ascent, &descent, &gap);
         objs.push_back(
-            "<< /Type /FontDescriptor /FontName /" + base + " /Flags " +
-            (f->italic ? "96" : "32") + " /FontBBox [" + std::to_string(f->to_thousandths(x0)) +
-            " " + std::to_string(f->to_thousandths(y0)) + " " +
-            std::to_string(f->to_thousandths(x1)) + " " + std::to_string(f->to_thousandths(y1)) +
-            "] /ItalicAngle " + (f->italic ? "-11" : "0") + " /Ascent " +
-            std::to_string(f->to_thousandths(ascent)) + " /Descent " +
-            std::to_string(f->to_thousandths(descent)) + " /CapHeight " +
+            "<< /Type /FontDescriptor /FontName /" + base + " /Flags " + (f->italic ? "96" : "32") +
+            " /FontBBox [" + std::to_string(f->to_thousandths(x0)) + " " +
+            std::to_string(f->to_thousandths(y0)) + " " + std::to_string(f->to_thousandths(x1)) +
+            " " + std::to_string(f->to_thousandths(y1)) + "] /ItalicAngle " +
+            (f->italic ? "-11" : "0") + " /Ascent " + std::to_string(f->to_thousandths(ascent)) +
+            " /Descent " + std::to_string(f->to_thousandths(descent)) + " /CapHeight " +
             std::to_string(f->to_thousandths(ascent)) + " /StemV 80 /FontFile2 " +
             std::to_string(fontfile) + " 0 R >>");
 
@@ -484,11 +482,10 @@ std::string PdfRenderer::finalize() const {
         const bool has_smask = !im.alpha_flate.empty();
         const int smask_obj = has_smask ? next++ : 0;
         xobj_res += " /Im" + std::to_string(i + 1) + " " + std::to_string(img_obj) + " 0 R";
-        std::string dict = "<< /Type /XObject /Subtype /Image /Width " +
-                           std::to_string(im.width) + " /Height " + std::to_string(im.height) +
+        std::string dict = "<< /Type /XObject /Subtype /Image /Width " + std::to_string(im.width) +
+                           " /Height " + std::to_string(im.height) +
                            " /ColorSpace /DeviceRGB /BitsPerComponent 8 /Interpolate " +
-                           (im.interpolate ? "true" : "false") +
-                           " /Filter /FlateDecode /Length " +
+                           (im.interpolate ? "true" : "false") + " /Filter /FlateDecode /Length " +
                            std::to_string(im.rgb_flate.size());
         if (has_smask) {
             dict += " /SMask " + std::to_string(smask_obj) + " 0 R";
@@ -496,8 +493,8 @@ std::string PdfRenderer::finalize() const {
         dict += " >>\nstream\n" + im.rgb_flate + "\nendstream";
         objs.push_back(dict);
         if (has_smask) {
-            objs.push_back("<< /Type /XObject /Subtype /Image /Width " +
-                           std::to_string(im.width) + " /Height " + std::to_string(im.height) +
+            objs.push_back("<< /Type /XObject /Subtype /Image /Width " + std::to_string(im.width) +
+                           " /Height " + std::to_string(im.height) +
                            " /ColorSpace /DeviceGray /BitsPerComponent 8 /Filter /FlateDecode"
                            " /Length " +
                            std::to_string(im.alpha_flate.size()) + " >>\nstream\n" +
@@ -543,8 +540,7 @@ std::string PdfRenderer::finalize() const {
         std::string o = std::to_string(offsets[i]);
         out += std::string(10 - o.size(), '0') + o + " 00000 n \n";
     }
-    out += "trailer\n<< /Size " + std::to_string(objs.size() + 1) +
-           " /Root 1 0 R >>\nstartxref\n" +
+    out += "trailer\n<< /Size " + std::to_string(objs.size() + 1) + " /Root 1 0 R >>\nstartxref\n" +
            std::to_string(xref_pos) + "\n%%EOF\n";
     return out;
 }

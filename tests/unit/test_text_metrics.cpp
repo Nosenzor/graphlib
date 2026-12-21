@@ -4,8 +4,8 @@
 #include "text/font_manager.hpp"
 
 using namespace graphlib;
-using detail::FontManager;
 using Catch::Matchers::WithinAbs;
+using detail::FontManager;
 
 TEST_CASE("DejaVu metrics have sane magnitudes at 10px em", "[text]") {
     const auto& fm = FontManager::instance();

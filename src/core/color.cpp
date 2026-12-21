@@ -78,9 +78,9 @@ std::optional<Color> lookup_named(std::string_view s) {
         }
     }
     // kCss4Colors is sorted by name (generated) — binary search.
-    const auto* it = std::lower_bound(
-        std::begin(kCss4Colors), std::end(kCss4Colors), s,
-        [](const NamedColor& nc, std::string_view key) { return nc.name < key; });
+    const auto* it =
+        std::lower_bound(std::begin(kCss4Colors), std::end(kCss4Colors), s,
+                         [](const NamedColor& nc, std::string_view key) { return nc.name < key; });
     if (it != std::end(kCss4Colors) && it->name == s) {
         return from_rgb24(it->rgb);
     }
@@ -164,7 +164,8 @@ bool is_color_like(std::string_view spec) {
     try {
         return try_parse(spec).has_value();
     } catch (const ValueError&) {
-        return true; // out-of-range gray IS color-like syntax; mirrors mpl's behavior closely enough
+        return true; // out-of-range gray IS color-like syntax; mirrors mpl's behavior closely
+                     // enough
     }
 }
 
