@@ -3,6 +3,7 @@
 
 #include "graphlib/color.hpp"
 #include "graphlib/errors.hpp"
+#include "graphlib/rc.hpp"
 
 #include "fixtures/fixtures.inc"
 
@@ -23,14 +24,34 @@ TEST_CASE("to_color matches the matplotlib oracle on every grammar form", "[colo
 TEST_CASE("to_color rejects invalid specs like matplotlib", "[color]") {
     CHECK_THROWS_AS(to_color("bogus"), ValueError);
     CHECK_THROWS_AS(to_color(""), ValueError);
-    CHECK_THROWS_AS(to_color("#12345"), ValueError);   // 5 hex digits
-    CHECK_THROWS_AS(to_color("#1f77bg"), ValueError);  // non-hex digit
-    CHECK_THROWS_AS(to_color("2.5"), ValueError);      // gray out of [0,1]
-    CHECK_THROWS_AS(to_color("C"), ValueError);        // 'C' needs digits
-    CHECK_THROWS_AS(to_color("R"), ValueError);        // single letters are case-sensitive
+    CHECK_THROWS_AS(to_color("#12345"), ValueError);  // 5 hex digits
+    CHECK_THROWS_AS(to_color("#1f77bg"), ValueError); // non-hex digit
+    CHECK_THROWS_AS(to_color("2.5"), ValueError);     // gray out of [0,1]
+    CHECK_THROWS_AS(to_color("C"), ValueError);       // 'C' needs digits
+    CHECK_THROWS_AS(to_color("R"), ValueError);       // single letters are case-sensitive
+}
+
+TEST_CASE("CN colors follow rc axes.prop_cycle", "[color][rc]") {
+    CHECK(to_color("C0") == to_color("tab:blue"));
+    CHECK(to_color("C10") == to_color("C0"));
+    CHECK(to_color("C99999999999999999999999") == to_color("C9")); // no overflow
+    rc().set("axes.prop_cycle", std::vector<std::string>{"red", "green"});
+    CHECK(to_color("C1") == to_color("green"));
+    CHECK(to_color("C2") == to_color("red"));
+    rc().reset();
+    CHECK(to_color("C1") == to_color("tab:orange"));
+}
+
+TEST_CASE("less common spellings matplotlib accepts", "[color]") {
+    CHECK(to_color("tab:grey") == to_color("tab:gray"));
+    CHECK(to_color(" 0.5 ") == to_color("0.5")); // float() strips blanks
 }
 
 TEST_CASE("is_color_like", "[color]") {
+    CHECK(is_color_like("0.5"));
+    CHECK_FALSE(is_color_like("1.5"));
+    CHECK_FALSE(is_color_like("-0.1"));
+    CHECK_FALSE(is_color_like("nan"));
     CHECK(is_color_like("tab:blue"));
     CHECK(is_color_like("#abc"));
     CHECK_FALSE(is_color_like("not-a-color"));

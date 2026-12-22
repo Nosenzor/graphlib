@@ -10,12 +10,14 @@
    [docs/DESIGN.md](docs/DESIGN.md) is the spec.
 4. **Static-image quality before interactivity** — a plotting library that saves beautiful files is
    useful on day one; a window is v0.5.
-5. Versioning: `0.MINOR.PATCH`, minor = milestone. Breaking changes allowed pre-1.0 (changelogged).
+5. Versioning: semantic versioning since 1.0.0. A breaking API change needs a major version, new
+   features a minor, fixes a patch. (0.x used minor = milestone and could break the API.)
 
-**Cadence assumption:** AI-assisted, part-time ⇒ roughly 1–3 weeks per milestone, v1.0 horizon
-≈ 6–9 months. Sizes: S ≈ days, M ≈ 1–2 weeks, L ≈ 2–3 weeks part-time.
+The ladder below is complete: every milestone is tagged. Each section keeps its scope as planned;
+*(italic notes)* say where the release differs from the plan. What comes next is in the
+[icebox](#icebox-post-10-candidates-in-rough-order).
 
-## The ladder
+## The ladder (sizes: M ≈ 1–2 weeks, L ≈ 2–3 weeks part-time)
 
 | ver | codename | size | you get to play with |
 |-----|----------|------|----------------------|
@@ -35,7 +37,7 @@
 **Goal:** prove the whole architecture with the thinnest complete slice: `plt::plot` → correct
 ticks/layout → SVG file. If this milestone is right, everything after is additive.
 
-> Shipped as scoped (multi-pair `plot(x1,y1,x2,y2)` deferred to v0.3). Exit criteria met:
+> Shipped as scoped (multi-pair `plot(x1,y1,x2,y2)` deferred; it is in the icebox). Exit criteria met:
 > CI green on all 5 targets, golden SVGs byte-identical cross-platform, hero example verified
 > side-by-side against python matplotlib.
 
@@ -69,7 +71,8 @@ git clone <repo> && cd graphlib
 cmake --preset release && cmake --build --preset release
 ./build/release/examples/01_hello_lines     # → hello.svg, open in any browser
 ```
-Also consumable via `FetchContent` from your own CMake project (smoke-tested in CI).
+Also consumable via `FetchContent` from your own CMake project *(smoke-tested in CI by
+`tests/subproject`, added after 1.0.1)*.
 
 **Exit criteria:** CI green on all 5 targets; the 4 examples' SVGs are visually indistinguishable
 (side by side) from the same script run in python matplotlib, modulo fonts; golden tests
@@ -88,7 +91,7 @@ byte-stable across platforms.
 **In scope:**
 - Vendor AGG 2.4 (ADR-0002 re-check first) → `AggRenderer`: AA strokes/fills, dashes, clipping;
   PNG via stb_image_write; `savefig("*.png", {.dpi=…})`, `figure.dpi`, transparent option.
-- Text stack: stb_truetype + embedded DejaVu Sans/Bold/Mono → `FontManager` with real
+- Text stack: stb_truetype + embedded DejaVu Sans/Bold *(no Mono; Oblique joined in v0.6)* → `FontManager` with real
   width/height/descent + kerning for **all** backends (SVG layout improves too); multi-line; rotation.
 - Full marker set (all string markers, DESIGN §5), markeredge/face/width.
 - `Legend` v1: loc strings incl. `'best'` (port mpl's candidate-scan), frame, line+marker handles.
@@ -110,7 +113,7 @@ figure (long title, rotated labels) lays out correctly; legend 'best' avoids dat
 
 > Shipped as scoped. Deviations logged: D10 (log labels as unicode superscripts until
 > mathtext), D11 (tight_layout per-cell v1). Multi-pair plot(x1,y1,x2,y2) deferred again
-> (v0.4 candidate); minorticks default off exactly like mpl.
+> (icebox); minorticks default off exactly like mpl, and no minor grid (icebox).
 
 **In scope:**
 - New artists/methods: `bar`/`barh` (string x-labels via fixed positions), `hist` (bins=int/edges),
@@ -127,7 +130,8 @@ figure (long title, rotated labels) lays out correctly; legend 'best' avoids dat
 `10_styles_gallery` — a one-file "dashboard" script that looks like a matplotlib gallery page.
 
 **Exit criteria:** the dashboard example reproduces its python twin's layout; log ticks match
-oracle fixtures; styles switch without re-plotting.
+oracle fixtures; styles switch without re-plotting *(superseded: artists keep the style they were
+created under, as in matplotlib)*.
 
 ---
 
@@ -139,15 +143,15 @@ oracle fixtures; styles switch without re-plotting.
 - Colormap engine: viridis/plasma/inferno/magma/cividis tables + coolwarm/RdBu/gray (+jet for
   compat); `Normalize`, `LogNorm`; under/over/bad.
 - `scatter(c=…, cmap=…)`; `imshow` (origin, extent, aspect, nearest+bilinear); `pcolormesh`
-  (quad mesh fast path); `contour`/`contourf` (marching squares); `colorbar` (own Axes + locator).
+  (quad mesh fast path *(not needed: quads go through `draw_path`)*); `contour`/`contourf` (marching squares); `colorbar` (own Axes + locator).
 - Axes aspect control (`'auto'`/`'equal'`/numeric) — imshow defaults to equal like mpl.
 - Alpha compositing correctness pass across AGG + SVG.
 
 **Play with it:** `11_heatmap_colorbar`, `12_contour_gaussian`, `13_imshow_photo` (load a PNG,
-display it), `14_scatter_cmap`.
+display it) *(shipped as `13_pcolormesh`; there is no image-file loader — icebox)*, `14_scatter_cmap`.
 
 **Exit criteria:** colormap LUTs byte-match mpl's tables; contour lines match oracle fixture
-polylines within tolerance; colorbar ticks = axis ticks rules.
+polylines within tolerance *(covered by the `fields_scene` golden at the time; the contourpy fixture came after 1.0.1)*; colorbar ticks = axis ticks rules.
 
 ---
 
@@ -158,14 +162,17 @@ polylines within tolerance; colorbar ticks = axis ticks rules.
 **In scope:**
 - Event system with mpl's names (`button_press_event`, `motion_notify_event`, `scroll_event`,
   `key_press_event`, `resize_event`, `draw_event`, `close_event`) + `mpl_connect`-style API.
-- GLFW + OpenGL 3.3 canvas: AGG framebuffer blitted as a texture; damage-based redraw; resize →
+- GLFW + OpenGL 3.3 canvas: AGG framebuffer blitted as a texture *(shipped as an OpenGL 2.1
+  `glDrawPixels` blit, which needs no GL loader)*; damage-based redraw; resize →
   re-layout; multiple figures; `plt::show()` / `plt::pause()`.
-- Navigation matching mpl's keymap: scroll-zoom at cursor, drag-pan, `h` home, `s` save, box zoom.
-- Animation: `FuncAnimation`-lite with blitting.
+- Navigation matching mpl's keymap: scroll-zoom at cursor, drag-pan, `h` home, `s` save, box zoom
+  *(box zoom not shipped — icebox; D14)*.
+- Animation: `FuncAnimation`-lite with blitting *(full redraw per frame, D15; blitting is in the
+  icebox)*.
 - CI: interactive smoke tests on Linux via xvfb; unit-testable event core (fake canvas).
 
 **Play with it:** `15_interactive_signal` (pan/zoom a 100k-point trace), `16_live_sine`
-(animated), `17_events_probe` (click to annotate).
+(animated), `17_events_probe` (click to annotate) *(not shipped; example 17 is `17_annotations`)*.
 
 **Exit criteria:** 60 fps pan on 100k points on the dev MacBook; window closes cleanly (ASan green);
 same figure code renders identically to file when no window is requested.
@@ -177,7 +184,8 @@ same figure code renders identically to file when no window is requested.
 **Goal:** the outputs you put in a paper or a report.
 
 **In scope:**
-- PDF backend: vector paths + embedded TrueType subset; content parity with SVG on the
+- PDF backend: vector paths + embedded TrueType subset *(shipped with the complete faces, D20;
+  subsetting is in the icebox)*; content parity with SVG on the
   conformance scene.
 - mathtext subset: `$…$` sub/superscripts, greek, `\frac`, `\sqrt`, operators (DESIGN §10);
   clean ValueError on unsupported commands.
@@ -206,11 +214,13 @@ paper figure is accepted by `pdflatex` without warnings.
 **In scope:**
 - Port mpl's path simplification + chunking; fast-marker stamping; `draw_path_collection` fast
   path; optional tiled multithreaded rasterization; NEON/SSE review behind `src/simd/` dispatch.
-  *(shipped: simplification + chunking + stamping — 5-30x; MT/SIMD rasterization not needed to
-  meet the savefig target and stays icebox until a use case demands it)*
+  *(shipped: simplification + chunking + stamping — 5-30x. No `draw_path_collection` primitive and
+  no `src/simd/`: MT/SIMD rasterization was not needed to meet the savefig target and stays icebox
+  until a use case demands it)*
 - Rounded annotate text box (deferred from v0.6) — shipped: boxstyle 'round'/'square'.
 - Benchmarks (Google Benchmark) + tracked targets: 10M-point line `savefig` < 1 s;
-  1M-point scatter pan at 60 fps (M-series).
+  1M-point scatter pan at 60 fps (M-series) *(savefig target met; the scatter draws in ~190 ms per
+  frame — benchmarks/BASELINES.md)*.
 - Memory/lifetime audit (ASan/LSan), figure teardown, peak RSS budget.
 - Docs: Doxygen + gallery generator → static site; quick-start tutorial mirroring mpl's.
 
@@ -223,7 +233,8 @@ clean checkout with one command.
 
 **In scope:**
 - API review sweep and freeze; semver from here; deprecations removed.
-- Packaging: CMake install/export config, CPack archives, **vcpkg port** (conan recipe stretch).
+- Packaging: CMake install/export config, CPack archives, **vcpkg port** (conan recipe stretch
+  *— not done*).
 - Windows arm64 & Linux arm64 formally tier-1 with full test runs.
 - Conformance report published: PARITY.md finalized with a side-by-side gallery (ours vs
   matplotlib) for every covered feature.
@@ -237,12 +248,12 @@ the gallery without reading anything but the README.
 
 | Risk | Mitigation |
 |------|------------|
-| Text metrics/shaping rabbit hole | stb+DejaVu only pre-0.6; no i18n pre-1.0 (D2) |
+| Text metrics/shaping rabbit hole | stb + embedded DejaVu only (D2); no shaping (HarfBuzz is in the icebox) |
 | Stroke/AA quality disappoints | vendor AGG — matplotlib's own engine — instead of writing a rasterizer (ADR-0002) |
 | `legend('best')`, `tight_layout`, `MaxNLocator` subtleties | port mpl's actual algorithms from source, with oracle fixtures — never reinvent |
 | Interactive platform variance | GPU only blits an AGG framebuffer; drawing code identical everywhere |
 | Windows/Linux arm CI needs public repo (free runners) | keep repo public, or accept build-only cross for arm until self-hosted runner |
-| contour / mathtext are mini-projects | isolated modules; each may slip one milestone without blocking the rest |
+| contour / mathtext are mini-projects | isolated modules (both shipped) |
 | Scope creep ("can it do violin plots?") | PARITY.md is the gate: not on the list ⇒ icebox row first, discussion second |
 
 ## Post-1.0 packaging
@@ -250,10 +261,13 @@ the gallery without reading anything but the README.
 **vcpkg curated registry**: plan and gating analysis in
 [docs/decisions/VCPKG-SUBMISSION-PLAN.md](docs/decisions/VCPKG-SUBMISSION-PLAN.md).
 Two gates: project maturity (earliest submission ~mid-January 2027) and devendoring
-stb/AGG. Meanwhile the in-repo overlay port and a custom git registry cover users.
+AGG (stb already is). Meanwhile the in-repo overlay port and git registry cover users.
 
 ## Icebox (post-1.0 candidates, in rough order)
 
 polar projection · boxplot/violinplot · quiver/streamplot · hatching · path effects · pick events ·
-animation export (gif/mp4) · Blend2D speed backend · Qt/ImGui embedding · HarfBuzz shaping ·
+multi-pair `plot(x1, y1, x2, y2)` · minor grid lines (`grid(which=…)`) · box zoom and a toolbar ·
+image file loading (PNG) for `imshow` · animation blitting · animation export (gif/mp4) ·
+mathtext accents and `\left`/`\right` · PDF font subsetting · FreeType text · multithreaded/SIMD
+rasterization · Blend2D speed backend · Qt/ImGui embedding · HarfBuzz shaping ·
 symlog/logit scales · 3D (mplot3d) — big enough to be its own roadmap.

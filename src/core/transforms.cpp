@@ -24,15 +24,22 @@ Affine2D Affine2D::inverted() const {
     const double ib = -m_[1] / det;
     const double ic = -m_[2] / det;
     const double id = m_[0] / det;
-    return {ia, ib, ic, id, (m_[2] * m_[5] - m_[3] * m_[4]) / det,
+    return {ia,
+            ib,
+            ic,
+            id,
+            (m_[2] * m_[5] - m_[3] * m_[4]) / det,
             (m_[1] * m_[4] - m_[0] * m_[5]) / det};
 }
 
 Bbox::Bbox()
     : x0_(std::numeric_limits<double>::infinity()), y0_(std::numeric_limits<double>::infinity()),
-      x1_(-std::numeric_limits<double>::infinity()), y1_(-std::numeric_limits<double>::infinity()) {}
+      x1_(-std::numeric_limits<double>::infinity()), y1_(-std::numeric_limits<double>::infinity()) {
+}
 
-bool Bbox::is_null() const { return x0_ > x1_ || y0_ > y1_; }
+bool Bbox::is_null() const {
+    return x0_ > x1_ || y0_ > y1_;
+}
 
 void Bbox::update(Point p) {
     if (std::isnan(p.x) || std::isnan(p.y)) {

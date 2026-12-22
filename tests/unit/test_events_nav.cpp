@@ -48,9 +48,11 @@ TEST_CASE("process_event hit-tests axes and fills data coordinates", "[events]")
     Axes& ax = fig.add_subplot(); // box (80, 52.8) - (576, 422.4), view (0,1)^2
     Axes* seen_axes = nullptr;
     double seen_xdata = -1;
+    double seen_ydata = -1;
     fig.mpl_connect(event_names::button_press, [&](const Event& e) {
         seen_axes = e.inaxes;
         seen_xdata = e.xdata.value_or(-1);
+        seen_ydata = e.ydata.value_or(-1);
     });
 
     Event ev;
@@ -60,6 +62,12 @@ TEST_CASE("process_event hit-tests axes and fills data coordinates", "[events]")
     fig.process_event(ev, kCanvas);
     CHECK(seen_axes == &ax);
     CHECK_THAT(seen_xdata, WithinAbs(0.5, 1e-9));
+
+    ev.x = 80.0 + 0.25 * (576.0 - 80.0); // x and y are not mixed up
+    ev.y = 52.8 + 0.75 * (422.4 - 52.8);
+    fig.process_event(ev, kCanvas);
+    CHECK_THAT(seen_xdata, WithinAbs(0.25, 1e-9));
+    CHECK_THAT(seen_ydata, WithinAbs(0.75, 1e-9));
 
     ev.x = 10.0; // outside the axes box
     seen_axes = &ax;
@@ -121,6 +129,27 @@ TEST_CASE("zoom_at keeps the anchor point fixed and scales the span", "[nav]") {
     CHECK_THAT(anchor_after.y, WithinAbs(anchor_px.y, 1e-9));
 }
 
+// Values from NavigationToolbar2's pan in matplotlib.
+TEST_CASE("twinned axes pan and zoom together", "[nav][twins]") {
+    Figure fig;
+    Axes& host = fig.add_subplot();
+    host.plot(std::vector<double>{0, 1, 2}, std::vector<double>{0, 1, 2});
+    Axes& twin = host.twinx();
+    twin.plot(std::vector<double>{0, 1, 2}, std::vector<double>{10, 20, 30});
+    twin.pan(50.0, 50.0, kCanvas);
+    CHECK_THAT(host.get_ylim().first, WithinAbs(-0.398, 1e-3));
+    CHECK_THAT(host.get_ylim().second, WithinAbs(1.802, 1e-3));
+    CHECK_THAT(twin.get_ylim().first, WithinAbs(6.024, 1e-3));
+    CHECK_THAT(twin.get_ylim().second, WithinAbs(28.024, 1e-3));
+    CHECK_THAT(host.get_xlim().first, WithinAbs(-0.322, 1e-3)); // shared: moved once
+    CHECK_THAT(host.get_xlim().second, WithinAbs(1.878, 1e-3));
+
+    twin.zoom_at(2.0, {320.0, 240.0}, kCanvas);
+    CHECK_THAT(host.get_xlim().second - host.get_xlim().first, WithinAbs(1.1, 1e-9));
+    CHECK_THAT(host.get_ylim().second - host.get_ylim().first, WithinAbs(1.1, 1e-9));
+    CHECK_THAT(twin.get_ylim().second - twin.get_ylim().first, WithinAbs(11.0, 1e-9));
+}
+
 TEST_CASE("save_home / restore_home round-trips the view", "[nav]") {
     Figure fig;
     Axes& ax = fig.add_subplot();
@@ -132,4 +161,8 @@ TEST_CASE("save_home / restore_home round-trips the view", "[nav]") {
     CHECK(ax.get_xlim() != before);
     ax.restore_home();
     CHECK(ax.get_xlim() == before);
+
+    // Autoscaling is back on: new data still grows the view.
+    ax.plot(std::vector<double>{0.0, 20.0}, v);
+    CHECK(ax.get_xlim().second > 20.0);
 }

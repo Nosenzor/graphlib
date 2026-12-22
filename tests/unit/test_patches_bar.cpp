@@ -43,11 +43,11 @@ TEST_CASE("bar defaults mirror matplotlib", "[bar]") {
     auto bars = ax.bar(x, h, {.label = "series"});
     REQUIRE(bars.size() == 2);
     CHECK(bars[0]->width == 0.8);
-    CHECK(bars[0]->x == -0.4);                     // align='center'
-    CHECK(bars[0]->facecolor == to_color("C0"));   // one cycle color per call
+    CHECK(bars[0]->x == -0.4);                   // align='center'
+    CHECK(bars[0]->facecolor == to_color("C0")); // one cycle color per call
     CHECK(bars[1]->facecolor == bars[0]->facecolor);
-    CHECK(bars[0]->edgecolor == Color::none());    // transparent edge (oracle)
-    CHECK(bars[0]->label == "series");             // one legend entry per call
+    CHECK(bars[0]->edgecolor == Color::none()); // transparent edge (oracle)
+    CHECK(bars[0]->label == "series");          // one legend entry per call
     CHECK(bars[1]->label.empty());
     CHECK(bars[0]->zorder == 1.0);
 

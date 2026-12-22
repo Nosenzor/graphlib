@@ -7,7 +7,6 @@
 #include <catch2/catch_test_macros.hpp>
 
 #include <chrono>
-#include <cstdlib>
 #include <filesystem>
 #include <fstream>
 #include <sstream>
@@ -19,6 +18,7 @@
 #include "graphlib/util.hpp"
 
 #include "conformance_scene.hpp"
+#include "harness.hpp"
 
 using namespace graphlib;
 namespace fs = std::filesystem;
@@ -28,31 +28,7 @@ namespace {
 void check_golden(const std::string& name, const Figure& fig) {
     SvgRenderer renderer(fig.figsize[0] * 72.0, fig.figsize[1] * 72.0);
     fig.draw(renderer);
-    const std::string got = renderer.finalize();
-
-    const fs::path baseline = fs::path(GRAPHLIB_TESTS_DIR) / "image" / "baselines" / "svg" /
-                              (name + ".svg");
-    if (std::getenv("GRAPHLIB_UPDATE_BASELINES") != nullptr) {
-        fs::create_directories(baseline.parent_path());
-        std::ofstream(baseline, std::ios::binary) << got;
-        WARN("baseline updated: " << baseline.string());
-        return;
-    }
-    std::ifstream in(baseline, std::ios::binary);
-    if (!in) {
-        FAIL("missing baseline " << baseline.string()
-                                 << " — run: cmake --build --preset dev --target update-baselines");
-    }
-    std::stringstream expected;
-    expected << in.rdbuf();
-    if (got != expected.str()) {
-        const fs::path dir = fs::path("image_failures") / name;
-        fs::create_directories(dir);
-        std::ofstream(dir / "got.svg", std::ios::binary) << got;
-        std::ofstream(dir / "expected.svg", std::ios::binary) << expected.str();
-        FAIL("SVG mismatch for '" << name << "' — inspect " << fs::absolute(dir).string());
-    }
-    SUCCEED();
+    test::check_bytes(name, "svg", renderer.finalize());
 }
 
 } // namespace
@@ -70,6 +46,27 @@ TEST_CASE("golden: parabola with labels and title", "[golden]") {
     ax.set_xlabel("x");
     ax.set_ylabel("f(x)");
     check_golden("parabola_labels", fig);
+}
+
+TEST_CASE("golden: shared grid with twin, suptitle and tight_layout", "[golden]") {
+    Figure fig;
+    auto grid = fig.subplots(2, 2, {.sharex = true, .sharey = true});
+    const std::vector<double> x{0, 1, 2, 3};
+    for (size_t r = 0; r < 2; ++r) {
+        for (size_t c = 0; c < 2; ++c) {
+            grid[r][c]->plot(x, std::vector<double>{0.0, 1.0 + static_cast<double>(r),
+                                                    2.0 + static_cast<double>(c), 3.0});
+            grid[r][c]->set_title("row " + std::to_string(r) + ", col " + std::to_string(c));
+        }
+    }
+    Axes& twin = grid[1][1]->twinx();
+    twin.plot(x, std::vector<double>{1000, 3000, 2000, 4000}, "r--");
+    twin.set_ylabel("twin");
+    grid[1][0]->set_xlabel("x");
+    grid[0][0]->set_ylabel("two\nlines");
+    fig.suptitle("suptitle");
+    fig.tight_layout();
+    check_golden("layout_panel", fig);
 }
 
 TEST_CASE("golden: linestyles, colors and the cycle", "[golden]") {
@@ -193,6 +190,18 @@ TEST_CASE("golden: imshow embeds a base64 PNG (SVG draw_image)", "[golden]") {
     ax.imshow(z, 3, 4, {.cmap = "viridis"});
     ax.set_title("imshow svg");
     check_golden("imshow_svg", fig);
+}
+
+// Interpolated values land between colormap entries, where a last-bit
+// difference between platforms would show up in the embedded PNG.
+TEST_CASE("golden: bilinear imshow is reproducible to the byte", "[golden]") {
+    Figure fig({.figsize = {{2.4, 1.8}}});
+    std::vector<double> z;
+    for (int i = 0; i < 20 * 21; ++i) {
+        z.push_back((i * 7) % 20);
+    }
+    fig.add_subplot().imshow(z, 20, 21, {.interpolation = "bilinear", .aspect = "auto"});
+    check_golden("imshow_bilinear", fig);
 }
 
 TEST_CASE("golden: transparent savefig drops patches", "[golden]") {

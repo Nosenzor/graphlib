@@ -20,8 +20,8 @@ struct CmapDef {
 
 Color unpack(std::uint32_t rgb) {
     return {static_cast<double>((rgb >> 16) & 0xFF) / 255.0,
-            static_cast<double>((rgb >> 8) & 0xFF) / 255.0,
-            static_cast<double>(rgb & 0xFF) / 255.0, 1.0};
+            static_cast<double>((rgb >> 8) & 0xFF) / 255.0, static_cast<double>(rgb & 0xFF) / 255.0,
+            1.0};
 }
 
 } // namespace
@@ -71,6 +71,9 @@ const Colormap& get_cmap(std::string_view name) {
 double LogNorm::operator()(double v) const {
     if (v <= 0.0 || vmin <= 0.0 || vmax <= 0.0) {
         return std::nan(""); // maps to the 'bad' color, like mpl masked values
+    }
+    if (vmin == vmax) {
+        return 0.0;
     }
     return std::log10(v / vmin) / std::log10(vmax / vmin);
 }

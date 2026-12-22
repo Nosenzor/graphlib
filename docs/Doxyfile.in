@@ -23,3 +23,6 @@ SOURCE_BROWSER         = YES
 ALPHABETICAL_INDEX     = YES
 IMAGE_PATH             = "@CMAKE_CURRENT_SOURCE_DIR@/docs/gallery"
 EXAMPLE_PATH           = "@CMAKE_CURRENT_SOURCE_DIR@/examples"
+
+# No Graphviz: neither the docs CI job nor most contributors have `dot`.
+HAVE_DOT = NO

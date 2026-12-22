@@ -1,6 +1,7 @@
 #include "graphlib/markers.hpp"
 
 #include <cstdint>
+#include <limits>
 #include <string>
 #include <vector>
 
@@ -15,6 +16,8 @@ struct MarkerDef {
     std::vector<Point> vertices;
     std::vector<std::uint8_t> codes;
     bool filled;
+    JoinStyle joinstyle;
+    double snap_threshold; // < 0: automatic (mpl None)
 };
 
 #include "marker_paths.inc"
@@ -28,10 +31,22 @@ Marker make_marker(const MarkerDef& def) {
     for (const auto c : def.codes) {
         codes.push_back(static_cast<PathCode>(c));
     }
-    return Marker{def.name, Path(def.vertices, std::move(codes)), def.filled};
+    return Marker{def.name, Path(def.vertices, std::move(codes)), def.filled, def.joinstyle,
+                  def.snap_threshold < 0.0 ? std::nullopt : std::optional(def.snap_threshold)};
 }
 
 } // namespace
+
+Affine2D Marker::prepare(GraphicsContext& gc, double size_px) const {
+    gc.joinstyle = joinstyle;
+    gc.capstyle = CapStyle::butt;
+    gc.snap = snap_threshold ? std::optional(size_px >= *snap_threshold) : std::nullopt;
+    if (name == ",") {
+        gc.linewidth = 0.0;
+        return Affine2D::identity();
+    }
+    return Affine2D::scaling(size_px, size_px);
+}
 
 const Marker& get_marker(std::string_view token) {
     static const std::vector<Marker> markers = [] {
@@ -46,13 +61,11 @@ const Marker& get_marker(std::string_view token) {
             return m;
         }
     }
-    if (token.size() == 1 && is_marker_char(token[0])) {
-        throw ValueError("marker '" + std::string(token) +
-                         "' is valid in matplotlib but not shipped yet (full set: v0.2)");
-    }
     throw ValueError("Unrecognized marker style '" + std::string(token) + "'");
 }
 
-bool is_marker_char(char c) { return kAllMarkerChars.find(c) != std::string_view::npos; }
+bool is_marker_char(char c) {
+    return kAllMarkerChars.find(c) != std::string_view::npos;
+}
 
 } // namespace graphlib

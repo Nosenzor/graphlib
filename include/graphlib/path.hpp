@@ -23,9 +23,11 @@ class Path {
 public:
     Path() = default;
     explicit Path(std::vector<Point> vertices) : vertices_(std::move(vertices)) {}
-    Path(std::vector<Point> vertices, std::vector<PathCode> codes); // throws ValueError on size mismatch
+    Path(std::vector<Point> vertices,
+         std::vector<PathCode> codes); // throws ValueError on size mismatch
 
-    /// Polyline from x/y spans; NaN in either coordinate opens a gap (mpl behavior).
+    /// Polyline from x/y spans; NaN or infinity in either coordinate opens a gap
+    /// (mpl behavior).
     /// Throws ValueError if x and y differ in length.
     [[nodiscard]] static Path line(std::span<const double> x, std::span<const double> y);
 
@@ -47,8 +49,7 @@ public:
         return codes_.empty() ? (i == 0 ? PathCode::moveto : PathCode::lineto) : codes_[i];
     }
 
-    /// Bounds over vertices (control points included — conservative for Béziers;
-    /// exact-extrema bounds can come with v0.4 if an artist needs them).
+    /// Bounds over vertices (control points included — conservative for Béziers).
     [[nodiscard]] Bbox get_extents() const;
 
     [[nodiscard]] Path transformed(const Affine2D& t) const;
@@ -63,6 +64,13 @@ public:
         out.codes_ = codes_;
         out.subpath_start_ = subpath_start_;
         return out;
+    }
+
+    /// mapped() in place.
+    template <class Fn> void remap(Fn&& fn) {
+        for (Point& p : vertices_) {
+            p = fn(p);
+        }
     }
 
 private:

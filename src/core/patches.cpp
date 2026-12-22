@@ -3,6 +3,7 @@
 #include <cmath>
 #include <numbers>
 
+#include "core/color_mapping.hpp"
 #include "graphlib/axes.hpp"
 #include "graphlib/backend/renderer.hpp"
 #include "graphlib/rc.hpp"
@@ -22,23 +23,18 @@ void Patch::draw(Renderer& renderer) {
     }
     const Size canvas = renderer.canvas_size();
     GraphicsContext gc;
-    gc.color = edgecolor;
+    gc.color = detail::with_alpha(edgecolor, alpha);
     gc.linewidth = linewidth;
     gc.dashes = linestyle.drawn() ? linestyle.dash_pattern(linewidth) : DashPattern{};
     gc.joinstyle = JoinStyle::miter; // mpl patch joinstyle default
-    gc.clip_rect = axes->bbox_pixels(canvas);
-    std::optional<Color> face = facecolor;
-    if (alpha) {
-        gc.color.a = edgecolor.a * *alpha;
-        face->a = facecolor.a * *alpha;
+    if (clip_on) {
+        gc.clip_rect = axes->bbox_pixels(canvas);
     }
+    const std::optional<Color> face = detail::with_alpha(facecolor, alpha);
     const Affine2D tf = (x_axes_fraction || y_axes_fraction)
                             ? axes->blended_transform(x_axes_fraction, y_axes_fraction, canvas)
                             : axes->trans_data(canvas);
-    Path path = get_path();
-    if (axes->nonlinear_scale() && !x_axes_fraction && !y_axes_fraction) {
-        path = path.mapped([this](Point p) { return axes->scale_point(p); });
-    }
+    const Path path = axes->scale_path(get_path(), x_axes_fraction, y_axes_fraction);
     renderer.open_group("patch");
     renderer.draw_path(gc, path, tf, face);
     renderer.close_group();
@@ -59,11 +55,21 @@ Path Polygon::get_path() const {
     if (points.empty()) {
         return p;
     }
-    p.move_to(points[0].x, points[0].y);
-    for (size_t i = 1; i < points.size(); ++i) {
-        p.line_to(points[i].x, points[i].y);
+    bool open = false; // a ring has been started
+    for (const Point& pt : points) {
+        if (!std::isfinite(pt.x) || !std::isfinite(pt.y)) { // ring separator
+            if (open && closed) {
+                p.close_subpath();
+            }
+            open = false;
+        } else if (open) {
+            p.line_to(pt.x, pt.y);
+        } else {
+            p.move_to(pt.x, pt.y);
+            open = true;
+        }
     }
-    if (closed) {
+    if (open && closed) {
         p.close_subpath();
     }
     return p;
@@ -77,7 +83,8 @@ Path Wedge::get_path() const {
     const double t2 = theta2 * std::numbers::pi / 180.0;
     p.move_to(center.x, center.y);
     p.line_to(center.x + r * std::cos(t1), center.y + r * std::sin(t1));
-    const int segments = std::max(1, static_cast<int>(std::ceil((t2 - t1) / (std::numbers::pi / 2))));
+    const int segments =
+        std::max(1, static_cast<int>(std::ceil((t2 - t1) / (std::numbers::pi / 2))));
     double a0 = t1;
     for (int s = 0; s < segments; ++s) {
         const double a1 = t1 + (t2 - t1) * (s + 1) / segments;

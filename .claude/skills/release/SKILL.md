@@ -1,15 +1,16 @@
 ---
 name: release
-description: Cut a graphlib milestone release (v0.X.0 or a patch) — from scope verification to an annotated tag with playable artifacts and release notes. Use when a ROADMAP milestone's exit criteria are met, or when the user asks to release.
+description: Cut a graphlib release (vX.Y.Z, semver) — from scope verification to an annotated tag with playable artifacts and release notes. Use when the unreleased changes are ready to ship, or when the user asks to release.
 ---
 
 # Release checklist
 
 ## 1. Preflight
 
-- [ ] ROADMAP.md exit criteria for this milestone: walk the list literally, check each.
+- [ ] Version number per semver: breaking API change ⇒ major (needs an ADR), new feature ⇒ minor,
+      fixes only ⇒ patch.
 - [ ] CI green on **all** tier-1 targets, including the sanitizer job.
-- [ ] `grep -rn "TODO(v0.X" src include` — empty for the version being released.
+- [ ] `grep -rn "TODO" src include` — empty.
 - [ ] docs/PARITY.md statuses updated for everything shipped (planned → done).
 - [ ] Examples: build and run on at least macOS + Linux; regenerate `docs/gallery/`; eyeball
       every image.
@@ -21,15 +22,16 @@ description: Cut a graphlib milestone release (v0.X.0 or a patch) — from scope
 
 - [ ] Bump `project(VERSION …)` in CMakeLists.txt; confirm generated `graphlib/version.hpp`
       matches.
-- [ ] CHANGELOG.md: move Unreleased → `v0.X.0 — YYYY-MM-DD`; group feat/fix/perf; add a 3-line
+- [ ] CHANGELOG.md: move Unreleased → `[X.Y.Z] — YYYY-MM-DD` (the day of the tag); group feat/fix/perf; add a 3-line
       human Highlights paragraph.
-- [ ] ROADMAP.md: mark the milestone done. AGENTS.md §Status: point at the next milestone.
+- [ ] README.md §Status, AGENTS.md §Status and the pinned `GIT_TAG`s (README.md,
+      docs/site/quickstart.html): the new version. ROADMAP.md: drop shipped items from the icebox.
 
 ## 3. Tag & publish
 
 ```bash
-git tag -a v0.X.0 -m "graphlib v0.X.0 — <codename>"
-git push origin v0.X.0
+git tag -a vX.Y.Z -m "graphlib vX.Y.Z"
+git push origin vX.Y.Z
 ```
 
 GitHub release notes template:
@@ -43,6 +45,8 @@ GitHub release notes template:
 
 ## 4. After
 
-- Open the next-milestone tracking issue from its ROADMAP scope list; move anything deferred
-  into it explicitly (no silent drops).
+- vcpkg git registry: point `ports/graphlib` at the tag (version, SHA512), commit, add the new
+  git-tree to `versions/`, then set the `baseline` SHA in README.md and docs/site/quickstart.html
+  to that second commit.
+- Move anything deferred into the ROADMAP icebox explicitly (no silent drops).
 - Fresh `## [Unreleased]` section back into CHANGELOG.md.

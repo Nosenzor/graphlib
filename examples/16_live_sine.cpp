@@ -18,15 +18,15 @@ int main() {
     plt::title("live sine (close the window to stop)");
     plt::grid(true);
 
-    graphlib::FuncAnimation anim(
-        fig,
-        [&](int frame) {
-            const double phase = 0.12 * frame;
-            for (size_t i = 0; i < x.size(); ++i) {
-                line.ydata[i] = std::sin(x[i] + phase) * (0.6 + 0.4 * std::cos(0.05 * frame));
-            }
-        },
-        {.interval = 33}); // ~30 fps
+    graphlib::FuncAnimation anim(fig,
+                                 [&](int frame) {
+                                     const double phase = 0.12 * frame;
+                                     for (size_t i = 0; i < x.size(); ++i) {
+                                         line.ydata[i] = std::sin(x[i] + phase) *
+                                                         (0.6 + 0.4 * std::cos(0.05 * frame));
+                                     }
+                                 },
+                                 {.interval = 33}); // ~30 fps
     anim.run();
     return 0;
 }

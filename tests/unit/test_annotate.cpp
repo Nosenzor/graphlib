@@ -7,6 +7,7 @@
 
 #include "core/annotate.hpp"
 #include "fixtures/fixtures.inc"
+#include "unit/svg_probe.hpp"
 
 using namespace graphlib;
 using Catch::Matchers::WithinAbs;
@@ -25,8 +26,8 @@ TEST_CASE("arrow geometry matches the FancyArrowPatch oracle", "[annotate]") {
                                         c.patchA[1] + c.patchA[3]);
         }
         const detail::ArrowStyleSpec style = detail::parse_arrowstyle(c.style);
-        const detail::ArrowGeometry g = detail::build_arrow(
-            {c.ax, c.ay}, {c.bx, c.by}, patchA, 2.0, 2.0, style, 10.0, c.lw);
+        const detail::ArrowGeometry g =
+            detail::build_arrow({c.ax, c.ay}, {c.bx, c.by}, patchA, 2.0, 2.0, style, 10.0, c.lw);
 
         CHECK_THAT(g.tail_begin.x, WithinAbs(c.tail_x0, kTol));
         CHECK_THAT(g.tail_begin.y, WithinAbs(c.tail_y0, kTol));
@@ -65,9 +66,57 @@ TEST_CASE("annotate draws a round text box behind the text", "[annotate]") {
     const std::string svg = renderer.finalize();
     CHECK(svg.find("annotation-bbox") != std::string::npos);
 
-    Annotation& bad = ax.annotate("x", {0.1, 0.1}, {.bbox = TextBboxProps{.boxstyle = "sawtooth"}});
-    SvgRenderer r2(10, 10);
-    CHECK_THROWS_AS(bad.draw(r2), ValueError);
+    // Bad options are refused at the call: once in the axes, such an annotation
+    // would make every later savefig fail.
+    const auto annotate = [&](const AnnotateOpts& opts) { ax.annotate("x", {0.1, 0.1}, opts); };
+    CHECK_THROWS_AS(annotate({.bbox = TextBboxProps{.boxstyle = "sawtooth"}}), ValueError);
+    CHECK_THROWS_AS(annotate({.bbox = TextBboxProps{.facecolor = "blurple"}}), ValueError);
+    CHECK_THROWS_AS(annotate({.bbox = TextBboxProps{.edgecolor = "blurple"}}), ValueError);
+    CHECK_THROWS_AS(annotate({.bbox = TextBboxProps{.alpha = 1.5}}), ValueError);
+    CHECK_THROWS_AS(annotate({.arrowprops = ArrowProps{.color = "blurple"}}), ValueError);
+    CHECK(svg_probe::render(fig) == svg);
+}
+
+TEST_CASE("an annotation keeps the style it was created under", "[annotate][rc]") {
+    Figure fig;
+    Axes& ax = fig.add_subplot();
+    ax.annotate("a", {0.5, 0.5},
+                {.xytext = {{0.2, 0.8}},
+                 .arrowprops = ArrowProps{.arrowstyle = "-|>"},
+                 .bbox = TextBboxProps{}});
+    ax.annotate("b", {0.5, 0.5},
+                {.xytext = {{0.8, 0.8}},
+                 .arrowprops = ArrowProps{.color = "C1"},
+                 .bbox = TextBboxProps{.facecolor = "C2", .edgecolor = "C3"}});
+    const std::string before = svg_probe::render(fig);
+    CHECK(svg_probe::count(before, "#ff7f0e") == 2); // C1: tail and head
+    style::use("dark_background");
+    const std::string after = svg_probe::render(fig);
+    style::use("default");
+    CHECK(after == before);
+}
+
+TEST_CASE("an annotation's alpha is the text's alone", "[annotate]") {
+    Figure fig;
+    Axes& ax = fig.add_subplot();
+    Annotation& ann = ax.annotate("a", {0.5, 0.5},
+                                  {.xytext = {{0.2, 0.8}},
+                                   .arrowprops = ArrowProps{.color = "none"},
+                                   .bbox = TextBboxProps{.facecolor = "#ff0000"}});
+    const std::string opaque = svg_probe::render(fig);
+    ann.alpha = 0.5;
+    const std::string faded = svg_probe::render(fig);
+    CHECK(svg_probe::count(faded, "stroke-opacity") == svg_probe::count(opaque, "stroke-opacity"));
+    CHECK(svg_probe::count(faded, "fill-opacity=\"0.5\"") == 1);
+}
+
+TEST_CASE("the alpha of a text box replaces that of its colors", "[annotate]") {
+    Figure fig;
+    fig.add_subplot().annotate(
+        "a", {0.5, 0.5},
+        {.bbox = TextBboxProps{.facecolor = "#ff000040", .edgecolor = "none", .alpha = 0.5}});
+    const std::string svg = svg_probe::render(fig);
+    CHECK(svg_probe::count(svg, "fill=\"#ff0000\" fill-opacity=\"0.5\"") == 1);
 }
 
 TEST_CASE("annotate draws arrow and text into the SVG", "[annotate]") {
@@ -79,8 +128,7 @@ TEST_CASE("annotate draws arrow and text into the SVG", "[annotate]") {
                 {.xytext = {{0.2, 0.8}},
                  .xycoords = "axes fraction",
                  .arrowprops = ArrowProps{.arrowstyle = "-|>"}});
-    ax.annotate("shifted", {0.5, 0.5},
-                {.xytext = {{10.0, -20.0}}, .textcoords = "offset points"});
+    ax.annotate("shifted", {0.5, 0.5}, {.xytext = {{10.0, -20.0}}, .textcoords = "offset points"});
 
     SvgRenderer renderer(fig.figsize[0] * 72.0, fig.figsize[1] * 72.0);
     fig.draw(renderer);

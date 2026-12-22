@@ -5,31 +5,39 @@
 #include <cmath>
 #include <limits>
 
+#include "core/annotate.hpp"
+#include "core/color_mapping.hpp"
 #include "graphlib/axes.hpp"
 #include "graphlib/backend/renderer.hpp"
 #include "graphlib/errors.hpp"
-#include "graphlib/rc.hpp"
-#include "text/font_manager.hpp"
+#include "text/text_layout.hpp"
 
 namespace graphlib {
 
 namespace {
 
-// rc legend.* paddings, in font-size units (multiply by fontsize px).
-constexpr double kBorderPad = 0.4;
+// Default rc legend.* spacings, in font-size units (multiply by fontsize px).
 constexpr double kLabelSpacing = 0.5;
 constexpr double kHandleLength = 2.0;
 constexpr double kHandleHeight = 0.7;
 constexpr double kHandleTextPad = 0.8;
-constexpr double kBorderAxesPad = 0.5;
+constexpr double kRoundingSize = 0.2; // legend.fancybox: "round,rounding_size=0.2"
 
 // Anchor letters per loc code (offsetbox._get_anchored_bbox):
 // [_, NE, NW, SW, SE, E, W, E, S, N, C] — 'right'(5) and 'center right'(7)
 // both anchor East, an mpl quirk kept as-is.
 enum class Anchor { NE, NW, SW, SE, E, W, S, N, C };
-constexpr std::array<Anchor, 11> kAnchors = {Anchor::C /*unused slot 0*/, Anchor::NE, Anchor::NW,
-                                             Anchor::SW, Anchor::SE,      Anchor::E,  Anchor::W,
-                                             Anchor::E,  Anchor::S,       Anchor::N,  Anchor::C};
+constexpr std::array<Anchor, 11> kAnchors = {Anchor::C /*unused slot 0*/,
+                                             Anchor::NE,
+                                             Anchor::NW,
+                                             Anchor::SW,
+                                             Anchor::SE,
+                                             Anchor::E,
+                                             Anchor::W,
+                                             Anchor::E,
+                                             Anchor::S,
+                                             Anchor::N,
+                                             Anchor::C};
 
 Point anchored_origin(Anchor a, double w, double h, const Bbox& container) {
     double x = 0;
@@ -71,24 +79,101 @@ Point anchored_origin(Anchor a, double w, double h, const Bbox& container) {
     return {x, y};
 }
 
-bool segment_intersects_bbox(Point p, Point q, const Bbox& box) {
-    // Conservative port of Path.intersects_bbox(filled=False): endpoint inside
-    // or the segment's bbox overlaps the box (cheap, adequate for placement).
-    if (box.contains(p) || box.contains(q)) {
-        return true;
+// Port of _path.h segment_intersects_rectangle (strict: touching is no hit).
+bool segment_intersects_rectangle(Point p, Point q, const Bbox& box) {
+    const double cx = (box.x0() + box.x1()) * 0.5;
+    const double cy = (box.y0() + box.y1()) * 0.5;
+    const double w = box.width();
+    const double h = box.height();
+    return std::abs(p.x + q.x - 2.0 * cx) < std::abs(p.x - q.x) + w &&
+           std::abs(p.y + q.y - 2.0 * cy) < std::abs(p.y - q.y) + h &&
+           2.0 * std::abs((p.x - cx) * (p.y - q.y) - (p.y - cy) * (p.x - q.x)) <
+               w * std::abs(p.y - q.y) + h * std::abs(p.x - q.x);
+}
+
+// Path.intersects_bbox(filled=False): NaN vertices are dropped, so the segment
+// bridging a gap counts (mpl PathNanRemover in curve mode).
+bool polyline_intersects(const std::vector<Point>& line, const Bbox& box) {
+    const Point* prev = nullptr;
+    for (const Point& p : line) {
+        if (!std::isfinite(p.x) || !std::isfinite(p.y)) {
+            continue;
+        }
+        if (prev == nullptr ? box.contains(p) : segment_intersects_rectangle(*prev, p, box)) {
+            return true;
+        }
+        prev = &p;
     }
-    const double lo_x = std::min(p.x, q.x);
-    const double hi_x = std::max(p.x, q.x);
-    const double lo_y = std::min(p.y, q.y);
-    const double hi_y = std::max(p.y, q.y);
-    return lo_x <= box.x1() && hi_x >= box.x0() && lo_y <= box.y1() && hi_y >= box.y0();
+    return false;
+}
+
+// Bbox.count_contains: strictly inside; NaN compares false.
+int count_inside(const std::vector<Point>& points, const Bbox& box) {
+    int n = 0;
+    for (const Point& p : points) {
+        n += (p.x > box.x0() && p.x < box.x1() && p.y > box.y0() && p.y < box.y1()) ? 1 : 0;
+    }
+    return n;
+}
+
+bool overlaps(const Bbox& a, const Bbox& b) {
+    return !(b.x1() <= a.x0() || b.y1() <= a.y0() || b.x0() >= a.x1() || b.y0() >= a.y1());
+}
+
+// Port of the default Legend packing (legend.py _init_legend_box plus
+// offsetbox.py TextArea/HPacker/VPacker): each row aligns the handle box
+// [0, 0.7 em] and the label on a common baseline.
+struct LegendRow {
+    double ascent = 0.0;  // row top above the baseline
+    double descent = 0.0; // row bottom below the baseline
+    double text_y = 0.0;  // last text baseline relative to the row baseline
+};
+
+struct LegendPacking {
+    std::vector<LegendRow> rows;
+    double width = 0.0;
+    double height = 0.0;
+};
+
+LegendPacking pack(const std::vector<Legend::Entry>& entries, double em, double borderpad) {
+    const detail::TextLayout lp =
+        detail::layout_text("lp", em, false, HAlign::left, VAlign::baseline);
+    LegendPacking out;
+    if (entries.empty()) { // mpl still draws the (empty) frame
+        out.width = out.height = 2.0 * borderpad * em;
+        return out;
+    }
+    double label_width = 0.0;
+    out.height =
+        2.0 * borderpad * em + static_cast<double>(entries.size() - 1) * kLabelSpacing * em;
+    for (const Legend::Entry& e : entries) {
+        const detail::TextLayout text =
+            detail::layout_text(e.label, em, false, HAlign::left, VAlign::baseline);
+        const double h = text.bbox.height();
+        LegendRow row;
+        if (text.lines.size() > 1) { // multilinebaseline: center the block
+            row.descent = 0.5 * h - 0.5 * lp.bbox.y1();
+            row.text_y = text.descent - row.descent;
+            row.ascent = h - row.descent;
+        } else {
+            row.descent = text.descent;
+            row.ascent = std::max(lp.bbox.y1(), h - text.descent);
+        }
+        row.descent = std::max(row.descent, 0.0);
+        row.ascent = std::max(row.ascent, kHandleHeight * em);
+        label_width = std::max(label_width, text.bbox.width());
+        out.height += row.ascent + row.descent;
+        out.rows.push_back(row);
+    }
+    out.width = (2.0 * borderpad + kHandleLength + kHandleTextPad) * em + label_width;
+    return out;
 }
 
 } // namespace
 
 LegendLoc Legend::parse_loc(std::string_view loc) {
     static constexpr std::array<std::string_view, 11> names = {
-        "best",        "upper right",  "upper left", "lower left",   "lower right", "right",
+        "best",        "upper right",  "upper left",   "lower left",   "lower right", "right",
         "center left", "center right", "lower center", "upper center", "center"};
     for (size_t i = 0; i < names.size(); ++i) {
         if (loc == names[i]) {
@@ -98,102 +183,111 @@ LegendLoc Legend::parse_loc(std::string_view loc) {
     throw ValueError("legend: unrecognized loc '" + std::string(loc) + "'");
 }
 
+// Port of Legend._find_best_position / _get_anchored_bbox.
+Bbox Legend::frame_bbox(Size canvas, double ppt) const {
+    if (!visible || axes == nullptr) {
+        return Bbox::null();
+    }
+    const double em = fontsize * ppt;
+    const LegendPacking packing = pack(entries, em, borderpad_);
+    const Bbox axes_box = axes->bbox_pixels(canvas);
+    const double pad = borderaxespad_ * em;
+    const Bbox container = Bbox::from_extents(axes_box.x0() + pad, axes_box.y0() + pad,
+                                              axes_box.x1() - pad, axes_box.y1() - pad);
+    const auto place = [&](int code) {
+        const Point o = anchored_origin(kAnchors[static_cast<size_t>(code)], packing.width,
+                                        packing.height, container);
+        return Bbox::from_extents(o.x, o.y, o.x + packing.width, o.y + packing.height);
+    };
+    if (loc != LegendLoc::best) {
+        return place(static_cast<int>(loc));
+    }
+    const Axes::LegendObstacles obstacles = axes->legend_obstacles(canvas, ppt);
+    Bbox best = Bbox::null();
+    int best_badness = std::numeric_limits<int>::max();
+    for (int code = 1; code <= 10; ++code) {
+        const Bbox box = place(code);
+        int badness = count_inside(obstacles.offsets, box);
+        for (const Bbox& other : obstacles.bboxes) {
+            badness += !other.is_null() && overlaps(box, other) ? 1 : 0;
+        }
+        for (const auto& line : obstacles.lines) {
+            badness += count_inside(line, box) + (polyline_intersects(line, box) ? 1 : 0);
+        }
+        if (badness < best_badness) { // strict '<' favors lower codes on ties
+            best_badness = badness;
+            best = box;
+        }
+        if (badness == 0) {
+            break;
+        }
+    }
+    return best;
+}
+
 void Legend::draw(Renderer& renderer) {
-    if (!visible || entries.empty() || axes == nullptr) {
+    const double ppt = renderer.points_to_pixels(1.0);
+    const Bbox box = frame_bbox(renderer.canvas_size(), ppt);
+    if (box.is_null()) {
         return;
     }
-    const auto& fm = detail::FontManager::instance();
-    const Size canvas = renderer.canvas_size();
-    const double fs = renderer.points_to_pixels(fontsize);
-    const double asc = fm.ascent(fs);
-    const double desc = fm.descent(fs);
+    const double em = fontsize * ppt;
+    const LegendPacking packing = pack(entries, em, borderpad_);
 
-    // ---- layout ----
-    const double border = kBorderPad * fs;
-    const double handle_len = kHandleLength * fs;
-    const double handle_pad = kHandleTextPad * fs;
-    const double row_gap = kLabelSpacing * fs;
-    const double row_h = std::max(asc + desc, kHandleHeight * fs);
-
-    double max_label_w = 0.0;
-    for (const Entry& e : entries) {
-        max_label_w = std::max(max_label_w, fm.text_extent(e.label, fs).width);
-    }
-    const double width = 2 * border + handle_len + handle_pad + max_label_w;
-    const double height = 2 * border + static_cast<double>(entries.size()) * row_h +
-                          static_cast<double>(entries.size() - 1) * row_gap;
-
-    // ---- placement (port of _find_best_position / _get_anchored_bbox) ----
-    const Bbox axes_box = axes->bbox_pixels(canvas);
-    const double axes_pad = kBorderAxesPad * fs;
-    const Bbox container = Bbox::from_extents(axes_box.x0() + axes_pad, axes_box.y0() + axes_pad,
-                                              axes_box.x1() - axes_pad, axes_box.y1() - axes_pad);
-    Point origin;
-    int loc_code = static_cast<int>(loc);
-    if (loc_code == 0) { // 'best': scan codes 1..10, count data overlap
-        std::vector<std::vector<Point>> lines_px;
-        axes->collect_legend_avoidance(lines_px, canvas);
-        double best_badness = std::numeric_limits<double>::infinity();
-        for (int code = 1; code <= 10; ++code) {
-            const Point o =
-                anchored_origin(kAnchors[static_cast<size_t>(code)], width, height, container);
-            const Bbox box = Bbox::from_extents(o.x, o.y, o.x + width, o.y + height);
-            double badness = 0;
-            for (const auto& line : lines_px) {
-                for (const Point& v : line) {
-                    badness += box.contains(v) ? 1 : 0;
-                }
-                for (size_t i = 0; i + 1 < line.size(); ++i) {
-                    badness += segment_intersects_bbox(line[i], line[i + 1], box) ? 1 : 0;
-                }
-            }
-            if (badness < best_badness) { // strict '<' favors lower codes on ties
-                best_badness = badness;
-                origin = o;
-            }
-            if (badness == 0) {
-                break;
-            }
-        }
-    } else {
-        origin =
-            anchored_origin(kAnchors[static_cast<size_t>(loc_code)], width, height, container);
-    }
-
-    // ---- draw ----
     renderer.open_group("legend");
-    Path frame;
-    frame.move_to(origin.x, origin.y);
-    frame.line_to(origin.x + width, origin.y);
-    frame.line_to(origin.x + width, origin.y + height);
-    frame.line_to(origin.x, origin.y + height);
-    frame.close_subpath();
-    if (frameon) {
-        GraphicsContext frame_gc;
-        frame_gc.color = rc().color("legend.edgecolor");
-        frame_gc.linewidth = rc().number("patch.linewidth");
-        Color face = rc().color("axes.facecolor"); // legend face follows the axes background
-        face.a = framealpha;
-        renderer.draw_path(frame_gc, frame, Affine2D::identity(), face);
+    if (frameon) { // framealpha applies to the whole patch, edge included
+        GraphicsContext gc;
+        gc.color = detail::with_alpha(edgecolor_, framealpha);
+        gc.linewidth = frame_linewidth_;
+        const Color face = detail::with_alpha(facecolor_, framealpha);
+        renderer.draw_path(gc, detail::round_box_path(box, kRoundingSize * em),
+                           Affine2D::identity(), face);
     }
 
-    double row_center = origin.y + height - border - row_h / 2.0;
-    for (const Entry& e : entries) {
-        const double hx0 = origin.x + border;
+    const double hx0 = box.x0() + borderpad_ * em;
+    const double handle_len = kHandleLength * em;
+    const double handle_h = kHandleHeight * em;
+    double top = box.y1() - borderpad_ * em;
+    for (size_t i = 0; i < entries.size(); ++i) {
+        const Entry& e = entries[i];
+        const LegendRow& row = packing.rows[i];
+        const double base = top - row.ascent;
         if (e.patch_swatch) { // bar/hist/fill handle: filled rectangle
             GraphicsContext gc;
             gc.color = e.patch_edgecolor;
-            gc.linewidth = 1.0;
-            const double half_h = kHandleHeight * fs / 2.0;
+            gc.linewidth = e.patch_linewidth;
             Path swatch;
-            swatch.move_to(hx0, row_center - half_h);
-            swatch.line_to(hx0 + handle_len, row_center - half_h);
-            swatch.line_to(hx0 + handle_len, row_center + half_h);
-            swatch.line_to(hx0, row_center + half_h);
+            swatch.move_to(hx0, base);
+            swatch.line_to(hx0 + handle_len, base);
+            swatch.line_to(hx0 + handle_len, base + handle_h);
+            swatch.line_to(hx0, base + handle_h);
             swatch.close_subpath();
             renderer.draw_path(gc, swatch, Affine2D::identity(), e.patch_facecolor);
         }
-        // handle: line sample and/or marker at its center
+        if (e.errorbars) { // HandlerErrorbar: half a font size to each side
+            const Entry::ErrorBars& eb = *e.errorbars;
+            const Point center{hx0 + handle_len / 2.0, base + handle_h / 2.0};
+            GraphicsContext gc;
+            gc.color = eb.color;
+            for (const bool vertical : {false, true}) {
+                if (!(vertical ? eb.y : eb.x)) {
+                    continue;
+                }
+                const double dx = vertical ? 0.0 : 0.5 * em;
+                const double dy = vertical ? 0.5 * em : 0.0;
+                Path bar;
+                bar.move_to(center.x - dx, center.y - dy);
+                bar.line_to(center.x + dx, center.y + dy);
+                gc.linewidth = eb.linewidth;
+                renderer.draw_path(gc, bar, Affine2D::identity());
+                if (eb.capsize > 0.0) {
+                    gc.linewidth = eb.capwidth;
+                    renderer.draw_markers(gc, get_marker(vertical ? "_" : "|").path,
+                                          Affine2D::scaling(eb.capsize * ppt, eb.capsize * ppt),
+                                          bar, Affine2D::identity(), std::nullopt);
+                }
+            }
+        }
         if (e.linestyle.drawn()) {
             GraphicsContext gc;
             gc.color = e.color;
@@ -202,31 +296,35 @@ void Legend::draw(Renderer& renderer) {
             }
             gc.linewidth = e.linewidth;
             gc.dashes = e.linestyle.dash_pattern(e.linewidth);
-            gc.capstyle = e.linestyle.default_capstyle();
+            gc.capstyle = e.butt_line ? CapStyle::butt : e.linestyle.default_capstyle();
             Path sample;
-            sample.move_to(hx0, row_center);
-            sample.line_to(hx0 + handle_len, row_center);
+            sample.move_to(hx0, base + handle_h / 2.0);
+            sample.line_to(hx0 + handle_len, base + handle_h / 2.0);
             renderer.draw_path(gc, sample, Affine2D::identity());
         }
         if (e.marker != nullptr) {
             GraphicsContext mgc;
             mgc.color = e.markeredgecolor;
             mgc.linewidth = e.markeredgewidth;
-            const double s =
-                renderer.points_to_pixels(e.markersize) * e.marker_scale; // rc legend.markerscale
+            const double s = e.markersize * e.marker_scale * ppt; // rc legend.markerscale
+            const bool scatter = e.marker_y != 0.5;               // drawn like PathCollection::draw
+            const Affine2D marker_tf =
+                scatter ? Affine2D::scaling(s, s) : e.marker->prepare(mgc, s);
+            if (scatter) {
+                mgc.joinstyle = JoinStyle::round;
+            }
             Path pos;
-            pos.move_to(hx0 + handle_len / 2.0, row_center);
-            renderer.draw_markers(mgc, e.marker->path, Affine2D::scaling(s, s), pos,
-                                  Affine2D::identity(),
+            pos.move_to(hx0 + handle_len / 2.0, base + e.marker_y * handle_h);
+            renderer.draw_markers(mgc, e.marker->path, marker_tf, pos, Affine2D::identity(),
                                   e.marker->filled ? std::optional(e.markerfacecolor)
                                                    : std::nullopt);
         }
         GraphicsContext text_gc;
-        text_gc.color = rc().color("text.color"); // rc legend.labelcolor 'None' -> text.color
-        renderer.draw_text(text_gc, {hx0 + handle_len + handle_pad, row_center}, e.label,
-                           FontProperties{fontsize, false, false}, 0.0, HAlign::left,
-                           VAlign::center);
-        row_center -= row_h + row_gap;
+        text_gc.color = labelcolor_;
+        renderer.draw_text(text_gc, {hx0 + handle_len + kHandleTextPad * em, base + row.text_y},
+                           e.label, FontProperties{fontsize, false, false}, 0.0, HAlign::left,
+                           VAlign::baseline);
+        top = base - row.descent - kLabelSpacing * em;
     }
     renderer.close_group();
 }

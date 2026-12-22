@@ -21,13 +21,14 @@ TEST_CASE("simplified paths match Path.cleaned(simplify=True)", "[simplify]") {
             codes.push_back(static_cast<PathCode>(code));
         }
         const Path input = codes.empty() ? Path::line(c.in_x, c.in_y)
-                                         : Path([&] {
-                                               std::vector<Point> v;
-                                               for (size_t i = 0; i < c.in_x.size(); ++i) {
-                                                   v.push_back({c.in_x[i], c.in_y[i]});
-                                               }
-                                               return v;
-                                           }(),
+                                         : Path(
+                                               [&] {
+                                                   std::vector<Point> v;
+                                                   for (size_t i = 0; i < c.in_x.size(); ++i) {
+                                                       v.push_back({c.in_x[i], c.in_y[i]});
+                                                   }
+                                                   return v;
+                                               }(),
                                                codes);
         REQUIRE(detail::should_simplify(input));
 

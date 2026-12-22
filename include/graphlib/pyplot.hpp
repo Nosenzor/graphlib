@@ -5,10 +5,15 @@
 // thread-confined, exactly like matplotlib.
 #include <span>
 #include <string>
+#include <utility>
+#include <vector>
 
 #include "graphlib/figure.hpp"
+#include "graphlib/style.hpp"
 
 namespace graphlib::pyplot {
+
+namespace style = graphlib::style; // plt::style::use("ggplot")
 
 /// Create a new figure and make it current (plt.figure()).
 Figure& figure(const FigureOpts& opts = {});
@@ -18,6 +23,22 @@ Figure& figure(int num, const FigureOpts& opts = {});
 Figure& gcf();
 /// Current axes of the current figure (created on demand).
 Axes& gca();
+/// Make `ax` (and its figure) current.
+void sca(Axes& ax);
+/// Clear the current figure / the current axes.
+void clf();
+void cla();
+
+/// Create a figure and a grid of axes: `auto [fig, axs] = plt::subplots(2, 2);`.
+std::pair<Figure&, std::vector<std::vector<Axes*>>> subplots(int nrows = 1, int ncols = 1,
+                                                             const SubplotsOpts& opts = {},
+                                                             const FigureOpts& fig_opts = {});
+/// Add a subplot to the current figure, or return the one already in that cell
+/// (1-based index), and make it current.
+Axes& subplot(int nrows, int ncols, int index);
+/// Twin of the current axes with its own y axis (twinx) or x axis (twiny).
+Axes& twinx();
+Axes& twiny();
 
 Line2D& plot(std::span<const double> x, std::span<const double> y, std::string_view fmt = "",
              const LineOpts& opts = {});
@@ -30,8 +51,8 @@ PathCollection& scatter(std::span<const double> x, std::span<const double> y,
 Legend& legend(const LegendOpts& opts = {});
 std::vector<Rectangle*> bar(std::span<const double> x, std::span<const double> height,
                             const BarOpts& opts = {});
-std::vector<Rectangle*> bar(const std::vector<std::string>& labels,
-                            std::span<const double> height, const BarOpts& opts = {});
+std::vector<Rectangle*> bar(const std::vector<std::string>& labels, std::span<const double> height,
+                            const BarOpts& opts = {});
 std::vector<Rectangle*> barh(std::span<const double> y, std::span<const double> width,
                              const BarOpts& opts = {});
 HistResult hist(std::span<const double> data, const HistOpts& opts = {});
@@ -50,21 +71,31 @@ Line2D& vlines(std::span<const double> x, double ymin, double ymax, const LineOp
 ErrorbarResult errorbar(std::span<const double> x, std::span<const double> y,
                         const ErrorbarOpts& opts = {});
 PieResult pie(std::span<const double> sizes, const PieOpts& opts = {});
-AxesImage& imshow(std::span<const double> data, int rows, int cols,
-                  const ImshowOpts& opts = {});
+AxesImage& imshow(std::span<const double> data, int rows, int cols, const ImshowOpts& opts = {});
 QuadMesh& pcolormesh(std::span<const double> x_edges, std::span<const double> y_edges,
                      std::span<const double> values, const PcolorOpts& opts = {});
-ContourSet& contour(std::span<const double> x, std::span<const double> y,
-                    std::span<const double> z, const ContourOpts& opts = {});
+ContourSet& contour(std::span<const double> x, std::span<const double> y, std::span<const double> z,
+                    const ContourOpts& opts = {});
 ContourSet& contourf(std::span<const double> x, std::span<const double> y,
                      std::span<const double> z, const ContourOpts& opts = {});
 
+/// Add a colorbar for `mappable` to the current figure.
+Colorbar& colorbar(const AxesImage& mappable, const ColorbarOpts& opts = {});
+Colorbar& colorbar(const QuadMesh& mappable, const ColorbarOpts& opts = {});
+
 void title(std::string t);
+void suptitle(std::string t);
 void xlabel(std::string t);
 void ylabel(std::string t);
 void xlim(double left, double right);
 void ylim(double bottom, double top);
+void xscale(std::string_view scale); // "linear" | "log"
+void yscale(std::string_view scale);
+void xticks(std::vector<double> ticks, std::vector<std::string> labels = {});
+void yticks(std::vector<double> ticks, std::vector<std::string> labels = {});
+void minorticks_on();
 void grid(bool on = true);
+void tight_layout(double pad = 1.08);
 
 void savefig(const std::filesystem::path& filename, const SaveOpts& opts = {});
 
@@ -74,6 +105,9 @@ void show();
 /// Pump window events for `seconds` (plt.pause) — the animation heartbeat.
 void pause(double seconds);
 
+/// Close the current figure, or figure `num`. The figure activated last among
+/// the remaining ones becomes current.
+void close();
 void close(int num);
 void close_all();
 

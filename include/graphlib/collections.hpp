@@ -24,11 +24,11 @@ struct ScatterOpts {
     std::string_view cmap{};           // rc image.cmap = 'viridis' (with c_array)
     std::optional<double> vmin{};      // default: c_array min/max
     std::optional<double> vmax{};
-    std::string_view marker{};         // rc scatter.marker = 'o'
+    std::string_view marker{}; // rc scatter.marker = 'o'
     std::optional<double> alpha{};
-    std::string_view edgecolors{};     // rc scatter.edgecolors = 'face' (follow the face color)
+    std::string_view edgecolors{};      // rc scatter.edgecolors = 'face' (follow the face color)
     std::optional<double> linewidths{}; // edge width, mpl default 1.0
-    std::optional<double> zorder{};    // Collection default 1
+    std::optional<double> zorder{};     // Collection default 1
     std::string_view label{};
 };
 

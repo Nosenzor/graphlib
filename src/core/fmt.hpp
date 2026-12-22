@@ -1,7 +1,9 @@
 #pragma once
 // Internal float formatting/parsing — locale-free via std::to_chars (std::format
 // is banned in core, see AGENTS.md §Coding standards). Determinism: DESIGN.md §13.
+#include <algorithm>
 #include <array>
+#include <bit>
 #include <cctype>
 #include <charconv>
 #include <locale>
@@ -9,6 +11,11 @@
 #include <sstream>
 #include <string>
 #include <string_view>
+
+// Little-endian hosts only (AGENTS.md §Coding standards). It is asserted here
+// because every text-emitting translation unit includes this header.
+static_assert(std::endian::native == std::endian::little,
+              "graphlib supports little-endian targets only");
 
 namespace graphlib::detail {
 
@@ -51,10 +58,15 @@ inline std::string fmt_fixed(double v, int decimals) {
     std::array<char, 64> buf{};
     auto [ptr, ec] =
         std::to_chars(buf.data(), buf.data() + buf.size(), v, std::chars_format::fixed, decimals);
-    if (ec != std::errc{}) {
-        return "nan";
+    if (ec == std::errc{}) {
+        return {buf.data(), ptr};
     }
-    return {buf.data(), ptr};
+    // Large magnitudes print every digit: sign + 309 integer digits + '.'.
+    std::string big(311 + static_cast<size_t>(std::max(decimals, 0)), '\0');
+    const auto res =
+        std::to_chars(big.data(), big.data() + big.size(), v, std::chars_format::fixed, decimals);
+    big.resize(static_cast<size_t>(res.ptr - big.data()));
+    return big;
 }
 
 /// Fixed-point capped at `max_decimals`, trailing zeros (and a bare '.') trimmed,

@@ -13,7 +13,7 @@ Date: 2026-07-12 · Status: **accepted**
   No package manager required to build. vcpkg/conan are *packaging outputs* (v1.0), not inputs.
 - **Catch2 v3** for tests; **Google Benchmark** (v0.7) for perf.
 - `std::format`/new chrono banned in core until every tier-1 toolchain ships them without
-  deployment-target traps (AppleClang availability annotations) — `util::fmt_float` wraps
+  deployment-target traps (AppleClang availability annotations) — `src/core/fmt.hpp` wraps
   `std::to_chars`.
 
 ## Alternatives rejected

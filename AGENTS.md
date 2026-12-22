@@ -7,8 +7,8 @@ user must get publication-quality output with zero mandatory dependencies.
 This file is the operating manual for anyone — human or agent — working in this repo. Read it before
 changing code. Keep it accurate and under ~250 lines; deep material lives in `docs/` and `.claude/skills/`.
 
-**New session bootstrap:** read §Status below, then [ROADMAP.md](ROADMAP.md) for the current milestone,
-then [docs/PARITY.md](docs/PARITY.md) for what's in scope. Run `ctest --preset dev` before starting work.
+**New session bootstrap:** read §Status below, then [ROADMAP.md](ROADMAP.md) for the icebox (what may
+come next), then [docs/PARITY.md](docs/PARITY.md) for what's in scope. Run `ctest --preset dev` before starting work.
 
 ## Ground rules
 
@@ -27,7 +27,7 @@ then [docs/PARITY.md](docs/PARITY.md) for what's in scope. Run `ctest --preset d
    no randomness anywhere in a render path.
 5. **Every user-visible feature ships as a vertical slice:** API + unit tests + image test + one
    gallery example + PARITY.md row + changelog fragment. No horizontal "framework-only" PRs.
-6. **Keep this file and ROADMAP.md current** — update §Status when a milestone lands.
+6. **Keep this file and ROADMAP.md current** — update §Status when a release is tagged.
 
 ## Platforms
 
@@ -44,30 +44,34 @@ then [docs/PARITY.md](docs/PARITY.md) for what's in scope. Run `ctest --preset d
 ```
 scripting   graphlib::pyplot     stateful facade: plt::plot(...), implicit current figure/axes
 artist      Figure ⊃ Axes ⊃ (Axis ⊃ Ticks) · Line2D · Text · Patch · Collections · Legend …
-backend     Renderer + GraphicsContext + FigureCanvas + Event    (SVG, AGG→PNG, GLFW, PDF)
+backend     Renderer + GraphicsContext + Event                   (SVG, AGG→PNG, PDF, GLFW window)
 ```
 
-- Everything visible is an `Artist`: `draw(Renderer&)`, `zorder`, `visible`, `alpha`, a `Transform`.
+- Everything visible is an `Artist`: `draw(Renderer&)`, `zorder`, `visible`, `alpha`, `label`.
 - Coordinates: data → `transData = transScale + (transLimits + transAxes)` → display pixels.
   Figure size in **inches**; line widths & font sizes in **points**; `px = pt × dpi / 72`.
 - The full spec digest (extracted from matplotlib 3.10.8 source) is [docs/DESIGN.md](docs/DESIGN.md).
   Feature coverage and deviations: [docs/PARITY.md](docs/PARITY.md).
 
-## Repository map (planned — grows per ROADMAP.md)
+## Repository map
 
 ```
-include/graphlib/       public headers (installed); pyplot.hpp is the facade
-src/core/               artists, transforms, path, colors, ticker, scale, text layout
-src/backends/           svg/  agg/ (raster→PNG)  glfw/ (interactive)  pdf/
-third_party/            vendored: agg/, stb/, fonts/ (DejaVu) — patches documented, never silent
+include/graphlib/       public headers (installed); pyplot.hpp is the facade, backend/ the renderers
+src/core/               artists, transforms, path, color, ticker, axes layout, rc, pyplot; fmt.hpp
+src/text/               internal text stack: font_manager, text_layout, mathtext
+src/backends/           svg/  agg/ (raster→PNG)  pdf/  glfw/ (window, or the show() stub)
+third_party/            vendored: agg/, stb/, fonts/ (DejaVu Sans, Bold, Oblique) — see its README.md
 examples/               gallery sources; each file builds to a tiny executable
 tests/unit/             Catch2 unit tests
-tests/image/            image-comparison tests + baselines/{svg,png}/
-tests/fixtures/         oracle fixtures generated from python matplotlib (committed JSON)
-benchmarks/             Google Benchmark (v0.7+)
-docs/                   DESIGN.md, PARITY.md, decisions/ (ADRs), gallery/
-cmake/                  presets includes, toolchain helpers
-.claude/skills/         repo skills (see §Skills)
+tests/image/            image tests: harness.hpp, {svg,png,pdf}_golden.cpp, baselines/{svg,png,pdf}/
+tests/fixtures/         oracle fixtures: generate.py → *.json (for diffs) + {fixtures,figures}.inc (compiled in)
+tests/{package,subproject,interactive}/   find_package, FetchContent and window smokes (CI)
+benchmarks/             Google Benchmark suite, BASELINES.md, check_thresholds.py (CI gate)
+docs/                   DESIGN.md, PARITY.md, decisions/ (ADRs), gallery/, conformance/mpl/, site/
+cmake/                  font embedding, gallery/conformance page generators, package config
+tools/                  gen_tables.py, mpl_twins.py (conformance), requirements-oracle.txt, vcpkg_local_port.py
+ports/, versions/       the vcpkg port; together they make this repo a vcpkg git registry
+.claude/skills/         repo skills (see §Skills); .agents/skills/ is a byte-identical copy (CI checks)
 ```
 
 ## Toolchain & build
@@ -77,12 +81,16 @@ cmake/                  presets includes, toolchain helpers
 - Commands:
   ```
   cmake --preset dev && cmake --build --preset dev   # Debug, tests+examples ON
-  ctest --preset dev                                 # -R unit / -R image to filter
+  ctest --preset dev                                 # -R unit / -R image / -R golden to filter
   cmake --preset asan                                # ASan+UBSan variant
-  cmake --preset release                             # optimized, examples ON
+  cmake --preset release                             # optimized; ci = release + Werror
+  cmake --preset bench                               # optimized + benchmarks, no tests
+  cmake --build --preset release --target docs       # docs site -> build/release/docs/site
   ```
-- Options: `GRAPHLIB_BUILD_TESTS`, `GRAPHLIB_BUILD_EXAMPLES`, `GRAPHLIB_INTERACTIVE` (GLFW),
-  `GRAPHLIB_WERROR` (ON in CI).
+- Options: `GRAPHLIB_BUILD_TESTS`, `GRAPHLIB_BUILD_EXAMPLES`, `GRAPHLIB_INSTALL` (these three
+  default to ON only as the top-level project), `GRAPHLIB_BUILD_BENCHMARKS`, `GRAPHLIB_INTERACTIVE`
+  (GLFW window), `GRAPHLIB_USE_SYSTEM_STB` (external stb, for package managers), `GRAPHLIB_WERROR`
+  (ON in the `ci` preset). The `docs` target also exists only at top level.
 - CLion opens the folder directly and picks up CMake presets natively.
 
 ## API conventions — the C++ ↔ matplotlib mapping
@@ -100,7 +108,7 @@ cmake/                  presets includes, toolchain helpers
   ```
 - **Stringly-typed at the boundary, strongly-typed inside.** Public API accepts matplotlib string
   tokens (`"tab:blue"`, `"--"`, `"upper right"`, `"o"`); parsed once into strong enums/structs.
-  Unsupported-but-valid-in-mpl token ⇒ `graphlib::ValueError` naming the milestone that adds it.
+  Unsupported-but-valid-in-mpl token ⇒ `graphlib::ValueError` saying so, never silently ignored.
 - Data in: `std::span<const double>` is canonical; overloads accept contiguous ranges. `double` only.
 - Errors: exceptions — `graphlib::ValueError` (bad user input, mirrors Python's), `graphlib::KeyError`
   (unknown rc key). No error codes in the public API. Internal invariants use `assert`.
@@ -112,17 +120,18 @@ cmake/                  presets includes, toolchain helpers
 
 ## Coding standards
 
-- Style enforced by `.clang-format` (LLVM base, 100 cols, 4-space indent). Run before committing.
+- Style enforced by `.clang-format` (LLVM base, 100 cols, 4-space indent): CI runs clang-format
+  **18.1.3** (`pipx install clang-format==18.1.3`) over the hpp/cpp files outside `third_party/`.
 - Naming: `PascalCase` types, `snake_case` functions/variables, `trailing_underscore_` private
   members, macros avoided.
 - Warnings: `-Wall -Wextra -Wpedantic -Wshadow -Wconversion` / MSVC `/W4 /permissive- /utf-8`;
   CI adds `-Werror`.
 - No raw `new`/`delete`, no owning raw pointers. Global mutable state only in the pyplot registry
   and rcParams (thread-confined; graphlib is not thread-safe per figure — same as matplotlib).
-- Platform `#ifdef`s only under `src/backends/` and `src/platform/`. Little-endian assumed
-  (one `static_assert`). UTF-8 everywhere.
+- Platform `#ifdef`s only under `src/backends/`. Little-endian assumed (one `static_assert`, in
+  `src/core/fmt.hpp`). UTF-8 everywhere.
 - `std::format`/newer chrono are **banned in core** (AppleClang availability) — use the
-  `util::fmt_float`/`to_chars` helpers.
+  `std::to_chars` helpers in `src/core/fmt.hpp`.
 - Comments state constraints and invariants, not narration. Public APIs carry Doxygen `///` whose
   first line matches the matplotlib docstring summary where applicable.
 
@@ -131,38 +140,40 @@ cmake/                  presets includes, toolchain helpers
 | Tier | Policy | Set |
 |------|--------|-----|
 | 0 — core | C++20 STL only, forever | — |
-| 1 — vendored | tiny, permissive license, committed under `third_party/` | stb_truetype, stb_image_write, DejaVu fonts (v0.2+), AGG 2.4 — matplotlib's own rasterizer (v0.2+) |
-| 2 — optional | FetchContent, behind a CMake option, OFF by default | GLFW (v0.5+), FreeType (v0.6+, optional quality text) |
+| 1 — vendored | tiny, permissive license, committed under `third_party/` | stb_truetype, stb_image_write (+ stb_image, tests only), DejaVu fonts, AGG 2.4 — matplotlib's own rasterizer |
+| 2 — optional | FetchContent, behind a CMake option, OFF by default | GLFW (`GRAPHLIB_INTERACTIVE`) |
 | dev-only | FetchContent | Catch2 v3, Google Benchmark |
 
 Never: Boost, Qt, a Python runtime. Any new dependency requires an ADR in `docs/decisions/`.
 
 ## Testing policy
 
-- Catch2 v3. Layout per §Repository map.
+- Catch2 v3. Layout per §Repository map. CTest names start with `unit:` or `image:`; tests that
+  compare with a baseline have `golden` in the name and the `[golden]` tag.
 - **Oracle fixtures:** numeric expectations (tick positions, transforms, color parsing) are generated
-  from local python matplotlib by `tests/fixtures/generate.py` and committed as JSON — CI has no
-  Python. See the `mpl-parity` skill.
+  from local python matplotlib by `tests/fixtures/generate.py` and committed, as JSON (to review) and
+  as `.inc` tables (what the tests compile) — the test jobs need no Python. See `mpl-parity`.
 - **Image tests:** every artist/backend feature gets baselines — see the `image-tests` skill.
-  SVG: byte-equal after normalization. PNG: RMS ≤ 1.0 (0–255 scale) default tolerance.
+  SVG and PDF: raw bytes equal. PNG: RMS ≤ 1.0 (0–255 scale) default tolerance.
 - The ASan+UBSan job stays green; no suppressions without an ADR.
 - A PR that changes rendered output must include regenerated baselines and explain why.
 
 ## Examples & docs
 
 - Every user-visible feature ⇒ one runnable example in `examples/` (short, matplotlib-gallery style,
-  ends in `savefig`). Compiled in CI on all tier-1 platforms; executed on Linux x64 to regenerate
+  ends in `savefig`). Compiled in CI on all tier-1 platforms; run by hand to regenerate
   `docs/gallery/` at release time.
-- Public API gets Doxygen comments; the docs site is assembled from v0.7.
+- Public API gets Doxygen comments; the `docs` target assembles the site (landing page, quick start,
+  gallery, conformance report, API reference). Every gallery figure must come from an example.
 
 ## Git conventions
 
 - Conventional commits: `feat(axes): …`, `fix(svg): …`, `test(ticker): …`, `perf:`, `docs:`,
   `build:`, `ci:`, `refactor:`.
-- Branches: `feat/v0.X-slug`. One vertical slice per PR. CI green on tier-1 before merge.
+- Branches: `feat/slug`, `fix/slug`. One vertical slice per PR. CI green on tier-1 before merge.
 - Never commit build dirs; never hand-edit baselines (use the `update-baselines` target).
 
-## Skills (in `.claude/skills/`)
+## Skills (in `.claude/skills/`, copied to `.agents/skills/` — edit both)
 
 | Skill | Use when |
 |-------|----------|
@@ -171,7 +182,7 @@ Never: Boost, Qt, a Python runtime. Any new dependency requires an ADR in `docs/
 | `new-backend` | implementing or extending a Renderer backend (SVG, AGG, PDF, GLFW…) |
 | `image-tests` | writing / triaging / regenerating image-comparison tests |
 | `cross-platform` | CI red on one platform; toolchain/CMake changes; platform-sensitive code |
-| `release` | cutting a vX.Y.Z milestone release |
+| `release` | cutting a vX.Y.Z release |
 
 ## Decisions
 
@@ -211,7 +222,9 @@ stack. A new dependency, a public-API breaking change, or a determinism exceptio
   (semver from here; review record in docs/decisions/API-REVIEW-1.0.md), install/export +
   CPack + vcpkg overlay port with find_package consumer CI, arm64 formally tier-1,
   side-by-side conformance report vs matplotlib (tools/mpl_twins.py). 103 tests.
-- **Post-1.0**: see the icebox in ROADMAP.md (polar, boxplot, quiver, blitting, MT
-  rasterization, mathtext accents/\left\right, PDF font subsetting, vcpkg registry
-  submission). New features require a PARITY.md row first; breaking changes require a
-  major version.
+- **v1.0.1 — tagged 2026-07-29**: packaging only (`GRAPHLIB_USE_SYSTEM_STB`, registry-grade
+  vcpkg port with a 3-OS CI job); no API or rendering change. The vcpkg git registry
+  (`versions/`) landed on main right after the tag.
+- **Next**: CHANGELOG.md §Unreleased lists what is on main; the ROADMAP.md icebox holds the
+  candidates; docs/decisions/VCPKG-SUBMISSION-PLAN.md covers the curated-registry submission.
+  New features require a PARITY.md row first; breaking changes require a major version.

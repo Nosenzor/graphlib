@@ -8,6 +8,7 @@
 #include <optional>
 
 #include "graphlib/errors.hpp"
+#include "graphlib/rc.hpp"
 
 #include "fmt.hpp"
 
@@ -77,10 +78,13 @@ std::optional<Color> lookup_named(std::string_view s) {
             return from_rgb24(tc.rgb);
         }
     }
+    if (s == "tab:grey") { // mpl's alias; the CSS4 table lists both spellings
+        return lookup_named("tab:gray");
+    }
     // kCss4Colors is sorted by name (generated) — binary search.
-    const auto* it = std::lower_bound(
-        std::begin(kCss4Colors), std::end(kCss4Colors), s,
-        [](const NamedColor& nc, std::string_view key) { return nc.name < key; });
+    const auto* it =
+        std::lower_bound(std::begin(kCss4Colors), std::end(kCss4Colors), s,
+                         [](const NamedColor& nc, std::string_view key) { return nc.name < key; });
     if (it != std::end(kCss4Colors) && it->name == s) {
         return from_rgb24(it->rgb);
     }
@@ -107,11 +111,15 @@ std::optional<Color> try_parse(std::string_view spec) {
         return std::nullopt;
     }
     // Order mirrors matplotlib.colors.to_rgba / _to_rgba_no_colorcycle:
-    // 1. 'C' + digits -> property cycle (default tab10 until rcParams land, v0.3).
+    // 1. 'C' + digits -> rc axes.prop_cycle. The index is reduced digit by digit:
+    //    mpl accepts any length.
     if (is_cycle_ref(spec)) {
-        unsigned long idx = 0;
-        std::from_chars(spec.data() + 1, spec.data() + spec.size(), idx);
-        return colors::tab10[idx % colors::tab10.size()];
+        const auto& cycle = std::get<std::vector<std::string>>(rc().at("axes.prop_cycle"));
+        size_t idx = 0;
+        for (const char c : spec.substr(1)) {
+            idx = (idx * 10 + static_cast<size_t>(c - '0')) % cycle.size();
+        }
+        return try_parse(cycle[idx]); // never itself a 'CN' (RcParams::set)
     }
     // 2. 'none' (case-insensitive) -> transparent.
     const std::string lower = to_lower(spec);
@@ -132,8 +140,15 @@ std::optional<Color> try_parse(std::string_view spec) {
     if (auto c = parse_hex(spec)) {
         return c;
     }
-    // 5. Grayscale string: a float in [0, 1].
-    if (const auto gray = detail::parse_double(spec)) {
+    // 5. Grayscale string: a float in [0, 1]; Python's float() ignores blanks
+    //    around it.
+    constexpr std::string_view blanks = " \t\n\r\f\v";
+    const size_t first = spec.find_first_not_of(blanks);
+    if (first == std::string_view::npos) {
+        return std::nullopt;
+    }
+    const size_t last = spec.find_last_not_of(blanks);
+    if (const auto gray = detail::parse_double(spec.substr(first, last - first + 1))) {
         if (*gray < 0.0 || *gray > 1.0 || std::isnan(*gray)) {
             throw ValueError("Invalid string grayscale value '" + std::string(spec) +
                              "'. Value must be within 0-1 range");
@@ -157,6 +172,10 @@ Color to_color(std::string_view spec) {
     if (auto c = try_parse(spec)) {
         return *c;
     }
+    if (to_lower(spec).starts_with("xkcd:")) {
+        throw ValueError("Unsupported color '" + std::string(spec) +
+                         "': the xkcd survey names are not included in graphlib");
+    }
     throw ValueError("Invalid RGBA argument: '" + std::string(spec) + "'");
 }
 
@@ -164,7 +183,7 @@ bool is_color_like(std::string_view spec) {
     try {
         return try_parse(spec).has_value();
     } catch (const ValueError&) {
-        return true; // out-of-range gray IS color-like syntax; mirrors mpl's behavior closely enough
+        return false; // a gray outside [0, 1]
     }
 }
 

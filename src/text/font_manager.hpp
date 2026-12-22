@@ -10,10 +10,13 @@
 
 namespace graphlib::detail {
 
-struct TextExtent {
-    double width = 0.0;   // px
-    double height = 0.0;  // px — ascent + descent (font metrics, like mpl)
-    double descent = 0.0; // px below the baseline
+/// Metrics of one line, mpl's get_text_width_height_descent convention:
+/// `height` is the full ink height (above + below the baseline), `descent` the
+/// ink below it — negative when all ink floats above the baseline ("^").
+struct LineMetrics {
+    double width = 0.0; // px, pen advance incl. kerning
+    double height = 0.0;
+    double descent = 0.0;
 };
 
 enum class FaceId { regular = 0, bold = 1, oblique = 2 }; // oblique: mathtext italics
@@ -34,24 +37,21 @@ public:
     FontManager(const FontManager&) = delete;
     FontManager& operator=(const FontManager&) = delete;
 
-    /// Extent of (possibly multi-line) text at an em size in pixels
-    /// (em_px = points_to_pixels(size_pt); line spacing 1.2 em, like mpl).
-    [[nodiscard]] TextExtent text_extent(std::string_view utf8, double em_px,
-                                         bool bold = false) const;
+    /// Measure a single line (no '\n'; $...$ allowed) at an em size in pixels
+    /// (em_px = points_to_pixels(size_pt)). Blocks of text — line stacking,
+    /// alignment, rotation — are laid out by text/text_layout.hpp.
+    [[nodiscard]] LineMetrics line_metrics(std::string_view utf8, double em_px,
+                                           bool bold = false) const;
 
-    /// The text as filled outlines: one Path in pixels, y-up, origin at the
-    /// first line's baseline-left pen position. Quadratic TrueType contours
-    /// become CURVE3 segments.
+    /// A single line as filled outlines: one Path in pixels, y-up, origin at
+    /// the baseline-left pen position. Quadratic TrueType contours become
+    /// CURVE3 segments.
     [[nodiscard]] Path text_path(std::string_view utf8, double em_px, bool bold = false) const;
-
-    [[nodiscard]] double ascent(double em_px, bool bold = false) const;
-    [[nodiscard]] double descent(double em_px, bool bold = false) const;
 
     // ---- per-glyph access (mathtext layout) ----
     [[nodiscard]] GlyphMetrics glyph_metrics(char32_t cp, double em_px, FaceId face) const;
     /// Append the glyph outline with its origin at pen (x, y), y-up.
-    void append_glyph(Path& out, char32_t cp, double x, double y, double em_px,
-                      FaceId face) const;
+    void append_glyph(Path& out, char32_t cp, double x, double y, double em_px, FaceId face) const;
     /// Kerning adjustment between two codepoints of the same face, px.
     [[nodiscard]] double kern(char32_t a, char32_t b, double em_px, FaceId face) const;
     /// DejaVu Sans x-height (PCLT table value mpl's mathtext layout keys on).
@@ -60,7 +60,6 @@ public:
 private:
     FontManager();
     struct Face;
-    [[nodiscard]] const Face& face(bool bold) const;
     [[nodiscard]] const Face& face_by_id(FaceId id) const;
 
     std::vector<Face> faces_;

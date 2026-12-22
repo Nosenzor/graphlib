@@ -6,6 +6,10 @@ same names, same defaults, same look.**
 If you know `import matplotlib.pyplot as plt`, you already know graphlib:
 
 ```cpp
+#include <cmath>
+#include <numbers>
+#include <vector>
+
 #include <graphlib/pyplot.hpp>
 #include <graphlib/util.hpp>
 namespace plt = graphlib::pyplot;
@@ -42,7 +46,10 @@ matplotlib itself.
 | ![paper figure](docs/gallery/paper_figure.svg) | ![mathtext](docs/gallery/mathtext.svg) |
 | ![heatmap](docs/gallery/heatmap_colorbar.svg) | ![annotations](docs/gallery/annotations.svg) |
 
-## Status: v0.7 "Fast Path"
+## Status: v1.0.1 "Parity Core"
+
+The API is frozen and versioned per [semver](https://semver.org/): breaking changes need a new
+major version.
 
 **Fast**: matplotlib's path simplification and marker stamping ported — a 10M-point
 line saves to PNG in ~270 ms, a 1M-point scatter draws in ~190 ms, with a benchmark
@@ -57,8 +64,8 @@ style sheets, and the 2D field tools (**`imshow`, `pcolormesh`, `contour`/`conto
 `colorbar`**) with oracle-exact colormaps. Interactive GLFW windows with pan/zoom and
 `FuncAnimation` behind `-DGRAPHLIB_INTERACTIVE=ON`.
 Tick, autoscale, date and colormap algorithms are faithful ports pinned by fixtures
-generated from matplotlib itself. See [ROADMAP.md](ROADMAP.md) for the ladder to 1.0 and
-[docs/PARITY.md](docs/PARITY.md) for coverage.
+generated from matplotlib itself. See [docs/PARITY.md](docs/PARITY.md) for coverage
+and deliberate deviations, and the icebox in [ROADMAP.md](ROADMAP.md) for what may come next.
 
 Zero mandatory dependencies. Platforms: macOS (arm64), Linux (x86_64, arm64),
 Windows (x86_64, arm64).
@@ -98,7 +105,7 @@ cmake --install build/release --prefix /your/prefix
     {
       "kind": "git",
       "repository": "https://github.com/Nosenzor/graphlib",
-      "baseline": "",
+      "baseline": "9e83fd22c02072ab930b73123a8b5a199f1eea3b",
       "packages": ["graphlib"]
     }
   ]
@@ -112,7 +119,7 @@ Submission to the central vcpkg registry is gated on project maturity and AGG
 devendoring — see [docs/decisions/VCPKG-SUBMISSION-PLAN.md](docs/decisions/VCPKG-SUBMISSION-PLAN.md).
 
 Tests (`ctest --preset dev`) compare against committed matplotlib-oracle fixtures and golden
-SVG baselines. Contributor guide: [AGENTS.md](AGENTS.md). Architecture:
+SVG, PNG and PDF baselines. Contributor guide: [AGENTS.md](AGENTS.md). Architecture:
 [docs/DESIGN.md](docs/DESIGN.md).
 
 ## License

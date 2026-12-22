@@ -44,9 +44,15 @@ struct FontProperties {
 
 /// Horizontal text anchor (mpl `ha`).
 enum class HAlign { left, center, right };
-/// Vertical text anchor (mpl `va`); `baseline` anchors the first line's
-/// baseline — the matplotlib default.
-enum class VAlign { baseline, bottom, center, top };
+/// Vertical text anchor (mpl `va`); `baseline` anchors the last line's
+/// baseline — the matplotlib default. `center_baseline` centers between the
+/// baseline and the ascender top (y tick labels).
+enum class VAlign { baseline, bottom, center, top, center_baseline };
+
+/// mpl `rotation_mode`: `standard` (mpl 'default') aligns the bounding box of
+/// the rotated text; `anchor` aligns the unrotated text, then rotates it about
+/// the anchor point.
+enum class RotationMode { standard, anchor };
 
 class Renderer {
 public:
@@ -56,8 +62,10 @@ public:
     Renderer& operator=(const Renderer&) = delete;
 
     /// Stroke (and optionally fill) `path` after mapping through `transform`.
-    virtual void draw_path(const GraphicsContext& gc, const Path& path,
-                           const Affine2D& transform,
+    /// Coordinates may be non-finite: segments touching them are not drawn
+    /// (backends go through detail::device_path). draw_markers and draw_text
+    /// skip non-finite positions.
+    virtual void draw_path(const GraphicsContext& gc, const Path& path, const Affine2D& transform,
                            const std::optional<Color>& face = std::nullopt) = 0;
 
     /// Stamp `marker` (marker units -> px via marker_transform) at every vertex
@@ -68,7 +76,8 @@ public:
                               const Affine2D& transform,
                               const std::optional<Color>& face = std::nullopt);
 
-    /// Draw text at `pos` (device px), rotated `angle_deg` CCW about the anchor.
+    /// Draw text at `pos` (device px), rotated `angle_deg` CCW about the anchor
+    /// (mpl rotation_mode='anchor'; Text::draw converts from mode 'default').
     /// `text` may contain $...$ mathtext runs — that is part of this contract.
     /// The default implementation lays out with FontManager metrics (math
     /// included) and fills glyph outlines through draw_path — matplotlib's
@@ -91,7 +100,7 @@ public:
     /// Canvas size in device pixels (== points on the 72-dpi vector backends).
     [[nodiscard]] virtual Size canvas_size() const = 0;
 
-    /// Structure hooks for vector formats (SVG <g> nesting). Ids are generated
+    /// Structure hooks for vector formats (SVG `<g>` nesting). Ids are generated
     /// by the backend from deterministic counters; a nonempty `gid` (future
     /// Artist::set_gid) overrides the generated id.
     virtual void open_group(std::string_view /*tag*/, std::string_view /*gid*/ = {}) {}

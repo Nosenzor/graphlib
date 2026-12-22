@@ -19,14 +19,15 @@ int main() {
     plt::ylim(-1.2, 1.4);
 
     const double t_peak = std::numbers::pi; // near the second crest
-    plt::annotate("local max", {t_peak, std::exp(-0.15 * t_peak)},
-                  {.xytext = {{t_peak + 1.5, 1.1}},
-                   .arrowprops = graphlib::ArrowProps{.arrowstyle = "->"}});
+    plt::annotate(
+        "local max", {t_peak, std::exp(-0.15 * t_peak)},
+        {.xytext = {{t_peak + 1.5, 1.1}}, .arrowprops = graphlib::ArrowProps{.arrowstyle = "->"}});
     plt::annotate("decay envelope", {7.0, std::exp(-0.15 * 7.0)},
                   {.xytext = {{0.62, 0.82}},
                    .textcoords = "axes fraction",
                    .arrowprops = graphlib::ArrowProps{.arrowstyle = "-|>"}});
-    plt::annotate("sampled here", {2.0 * std::numbers::pi, std::exp(-0.15 * 2.0 * std::numbers::pi)},
+    plt::annotate("sampled here",
+                  {2.0 * std::numbers::pi, std::exp(-0.15 * 2.0 * std::numbers::pi)},
                   {.xytext = {{-60.0, -35.0}},
                    .textcoords = "offset points",
                    .arrowprops = graphlib::ArrowProps{.arrowstyle = "-"}});

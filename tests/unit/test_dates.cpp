@@ -2,8 +2,11 @@
 #include <catch2/matchers/catch_matchers_floating_point.hpp>
 
 #include <chrono>
+#include <limits>
 
 #include "graphlib/dates.hpp"
+#include "graphlib/errors.hpp"
+#include "graphlib/figure.hpp"
 
 #include "fixtures/fixtures.inc"
 
@@ -41,4 +44,49 @@ TEST_CASE("date ticks/labels/offset match the matplotlib oracle", "[dates]") {
         }
         CHECK(formatter.offset_text(ticks, c.vmin, c.vmax) == c.offset);
     }
+}
+
+TEST_CASE("num2date rounds like mpl: 1 us near the epoch, 20 us beyond 70 years", "[dates]") {
+    const auto near = dates::num2date(19000.0 + 7.0 / 86400e6);
+    CHECK(near.second == 7e-6);
+    // 17:46:30, whose datenum is a hair below the exact second
+    const auto far = dates::num2date(36308.0 + 63990.0 / 86400.0 - 4e-11);
+    CHECK(far.hour == 17);
+    CHECK(far.minute == 46);
+    CHECK(far.second == 30.0);
+}
+
+TEST_CASE("AutoDateLocator::nonsingular matches the matplotlib oracle", "[dates]") {
+    const AutoDateLocator locator;
+    for (const auto& c : fixtures::singular_limits) {
+        if (c.kind != "date") {
+            continue;
+        }
+        INFO("[" << c.vmin << ", " << c.vmax << "]");
+        const auto [lo, hi] = locator.nonsingular(c.vmin, c.vmax);
+        CHECK(lo == c.lo);
+        CHECK(hi == c.hi);
+    }
+}
+
+TEST_CASE("a single date autoscales to about four years", "[dates]") {
+    Figure fig;
+    Axes& ax = fig.add_subplot();
+    ax.xaxis_date();
+    ax.plot(std::vector<double>{19000.0}, std::vector<double>{1.0});
+    const auto [x0, x1] = ax.get_xlim();
+    CHECK_THAT(x0, WithinAbs(18197.0, 1e-9)); // mpl: 2 * 365 days plus the margin
+    CHECK_THAT(x1, WithinAbs(19803.0, 1e-9));
+}
+
+TEST_CASE("datenums outside years 1..9999 are rejected", "[dates]") {
+    const AutoDateLocator locator;
+    CHECK_THROWS_AS(locator.tick_values(1.7e9, 1.7e9 + 3e5), ValueError); // unix seconds
+    CHECK_THROWS_AS(locator.tick_values(1e9, 2e9), ValueError);
+    CHECK_THROWS_AS(locator.tick_values(1e19, 1.1e19), ValueError);
+    CHECK_THROWS_AS(locator.tick_values(0.0, 2932897.0), ValueError); // 10000-01-01
+    CHECK_THROWS_AS(dates::num2date(-719163.0), ValueError);          // the day before year 1
+    CHECK_THROWS_AS(dates::num2date(std::numeric_limits<double>::quiet_NaN()), ValueError);
+    CHECK(dates::num2date(-719162.0).year == 1);
+    CHECK(dates::num2date(2932896.0).year == 9999);
 }

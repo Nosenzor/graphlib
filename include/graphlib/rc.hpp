@@ -49,6 +49,8 @@ private:
 };
 
 /// The global store (mirrors `matplotlib.rcParams`).
-inline RcParams& rc() { return RcParams::instance(); }
+inline RcParams& rc() {
+    return RcParams::instance();
+}
 
 } // namespace graphlib

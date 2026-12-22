@@ -1,14 +1,15 @@
 #include "graphlib/backend/svg.hpp"
 
+#include <algorithm>
 #include <cmath>
+#include <cstdint>
 #include <cstdlib>
 
 #include <stb_image_write.h>
 
 #include "../../core/fmt.hpp"
+#include "core/path_converters.hpp"
 #include "graphlib/errors.hpp"
-#include "core/path_simplify.hpp"
-#include "graphlib/rc.hpp"
 
 namespace graphlib {
 
@@ -23,6 +24,21 @@ std::string opacity_attr(const char* name, double a) {
     return std::string(" ") + name + "=\"" + fmt_trim(a, 3) + "\"";
 }
 
+/// Ids are hashes of what they name (mpl RendererSVG._make_id), so several
+/// SVGs inlined in one HTML page cannot pick up each other's definitions:
+/// equal ids always mean equal content. FNV-1a, 64 bits.
+std::string content_id(char type, std::string_view content) {
+    std::uint64_t h = 0xCBF29CE484222325ULL;
+    for (const char c : content) {
+        h = (h ^ static_cast<unsigned char>(c)) * 0x100000001B3ULL;
+    }
+    std::string id(1, type);
+    for (int shift = 60; shift >= 0; shift -= 4) {
+        id += "0123456789abcdef"[(h >> shift) & 0xF];
+    }
+    return id;
+}
+
 } // namespace
 
 // SVG is rendered at 72 dpi (canvas in pt), like matplotlib's SVG backend.
@@ -32,16 +48,18 @@ SvgRenderer::SvgRenderer(double width_px, double height_px)
 void SvgRenderer::open_group(std::string_view tag, std::string_view gid) {
     const std::string name(tag);
     const int n = ++group_counters_[name];
-    body_ += "<g id=\"" +
-             (gid.empty() ? name + "_" + std::to_string(n) : std::string(gid)) + "\">\n";
+    body_ +=
+        "<g id=\"" + (gid.empty() ? name + "_" + std::to_string(n) : std::string(gid)) + "\">\n";
 }
 
-void SvgRenderer::close_group() { body_ += "</g>\n"; }
+void SvgRenderer::close_group() {
+    body_ += "</g>\n";
+}
 
-std::string SvgRenderer::path_data(const Path& path, const Affine2D& transform) {
+std::string SvgRenderer::path_data(const Path& path) const {
     std::string d;
     auto emit = [&](Point v) {
-        const Point p = flip(transform.apply(v));
+        const Point p = flip(v);
         d += fmt_trim(p.x, 2) + " " + fmt_trim(p.y, 2);
     };
     const auto verts = path.vertices();
@@ -99,7 +117,7 @@ std::string SvgRenderer::clip_attr(const GraphicsContext& gc) {
                             fmt_trim(r.width(), 2) + "," + fmt_trim(r.height(), 2);
     auto it = clip_ids_.find(key);
     if (it == clip_ids_.end()) {
-        const std::string id = "p" + std::to_string(++clip_counter_);
+        const std::string id = content_id('p', key);
         defs_ += "<clipPath id=\"" + id + "\"><rect x=\"" + fmt_trim(r.x0(), 2) + "\" y=\"" +
                  fmt_trim(height_ - r.y1(), 2) + "\" width=\"" + fmt_trim(r.width(), 2) +
                  "\" height=\"" + fmt_trim(r.height(), 2) + "\"/></clipPath>\n";
@@ -107,6 +125,31 @@ std::string SvgRenderer::clip_attr(const GraphicsContext& gc) {
     }
     return " clip-path=\"url(#" + it->second + ")\"";
 }
+
+namespace {
+/// Keeps abutting pcolormesh cells free of seams (D27: mpl's SVG backend ignores
+/// the flag). Sloping edges stay smooth: crisp ones would be jagged.
+std::string aa_attr(const GraphicsContext& gc, const Path& path) {
+    if (gc.antialiased) {
+        return {};
+    }
+    const auto v = path.vertices();
+    Point start{};
+    for (size_t i = 0; i < v.size(); ++i) {
+        const PathCode code = path.code_at(i);
+        if (code == PathCode::moveto) {
+            start = v[i];
+            continue;
+        }
+        const Point to = code == PathCode::closepoly ? start : v[i];
+        if ((code != PathCode::lineto && code != PathCode::closepoly) ||
+            (to.x != v[i - 1].x && to.y != v[i - 1].y)) {
+            return {};
+        }
+    }
+    return " shape-rendering=\"crispEdges\"";
+}
+} // namespace
 
 std::string SvgRenderer::fill_attrs(const std::optional<Color>& face) {
     if (!face || face->a <= 0.0) {
@@ -148,24 +191,19 @@ std::string SvgRenderer::stroke_attrs(const GraphicsContext& gc) const {
     return s;
 }
 
-void SvgRenderer::draw_path(const GraphicsContext& gc, const Path& path,
-                            const Affine2D& transform, const std::optional<Color>& face) {
+void SvgRenderer::draw_path(const GraphicsContext& gc, const Path& path, const Affine2D& transform,
+                            const std::optional<Color>& face) {
     if (path.empty()) {
         return;
     }
-    // mpl backends simplify unfilled stroke paths in display space
-    // (rc path.simplify / path.simplify_threshold; Path.should_simplify gate).
-    Path simplified_storage;
-    const Path* src = &path;
-    Affine2D tf = transform;
-    if ((!face || face->a <= 0.0) && detail::should_simplify(path)) {
-        simplified_storage = detail::simplify_path(path.transformed(transform),
-                                                   rc().number("path.simplify_threshold"));
-        src = &simplified_storage;
-        tf = Affine2D::identity();
+    const Path device = detail::device_path(
+        path, transform,
+        {.width = width_, .height = height_, .stroke_only = !face || face->a <= 0.0});
+    if (device.empty()) { // nothing finite, or entirely off-canvas
+        return;
     }
-    body_ += "<path" + clip_attr(gc) + " d=\"" + path_data(*src, tf) + "\"" +
-             fill_attrs(face) + stroke_attrs(gc) + "/>\n";
+    body_ += "<path" + clip_attr(gc) + " d=\"" + path_data(device) + "\"" + fill_attrs(face) +
+             stroke_attrs(gc) + aa_attr(gc, device) + "/>\n";
 }
 
 void SvgRenderer::draw_markers(const GraphicsContext& gc, const Path& marker,
@@ -178,16 +216,27 @@ void SvgRenderer::draw_markers(const GraphicsContext& gc, const Path& marker,
     // path_data applies the canvas flip (y -> height - y); pre-translating by
     // +height cancels it: height - (s*my + height) = -s*my.
     const Affine2D def_tf = marker_transform.then(Affine2D::translation(0, height_));
-    const std::string d = path_data(marker, def_tf);
+    const std::string d = path_data(detail::remove_nonfinite(marker.transformed(def_tf)));
+    if (d.empty()) {
+        return;
+    }
     auto it = marker_ids_.find(d);
     if (it == marker_ids_.end()) {
-        const std::string id = "m" + std::to_string(++marker_counter_);
+        const std::string id = content_id('m', d);
         defs_ += "<path id=\"" + id + "\" d=\"" + d + "\"/>\n";
         it = marker_ids_.emplace(d, id).first;
     }
     body_ += "<g" + clip_attr(gc) + fill_attrs(face) + stroke_attrs(gc) + ">\n";
+    // Miter joins stick out by up to 2 line widths (SVG's default miterlimit).
+    const Bbox box = marker.transformed(marker_transform).get_extents();
+    const double reach =
+        std::max({std::abs(box.x0()), std::abs(box.x1()), std::abs(box.y0()), std::abs(box.y1())}) +
+        2.0 * gc.linewidth + 1.0;
     for (const Point& v : positions.vertices()) {
         const Point p = flip(transform.apply(v));
+        if (!(p.x >= -reach && p.x <= width_ + reach && p.y >= -reach && p.y <= height_ + reach)) {
+            continue; // cannot touch the canvas, or NaN
+        }
         body_ += "<use href=\"#" + it->second + "\" x=\"" + fmt_trim(p.x, 2) + "\" y=\"" +
                  fmt_trim(p.y, 2) + "\"/>\n";
     }
@@ -196,7 +245,8 @@ void SvgRenderer::draw_markers(const GraphicsContext& gc, const Path& marker,
 
 namespace {
 std::string base64(const unsigned char* data, size_t len) {
-    static constexpr char tbl[] = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+    static constexpr char tbl[] =
+        "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
     std::string out;
     out.reserve(((len + 2) / 3) * 4);
     for (size_t i = 0; i < len; i += 3) {
@@ -213,13 +263,13 @@ std::string base64(const unsigned char* data, size_t len) {
 } // namespace
 
 // Embed as a base64 PNG data URI, exactly like matplotlib's SVG backend.
-void SvgRenderer::draw_image(const GraphicsContext& gc, const Bbox& dest,
-                                              const ImageBuffer& image, Interp interpolation,
-                                              const std::optional<Affine2D>& transform) {
+void SvgRenderer::draw_image(const GraphicsContext& gc, const Bbox& dest, const ImageBuffer& image,
+                             Interp interpolation, const std::optional<Affine2D>& transform) {
     if (transform) {
-        throw ValueError("draw_image: affine image transforms are reserved post-1.0");
+        throw ValueError("draw_image: affine image transforms are not supported");
     }
-    if (image.width <= 0 || image.height <= 0) {
+    if (image.width <= 0 || image.height <= 0 || !std::isfinite(dest.width()) ||
+        !std::isfinite(dest.height())) {
         return;
     }
     std::string png_bytes;
@@ -237,8 +287,7 @@ void SvgRenderer::draw_image(const GraphicsContext& gc, const Bbox& dest,
     // Rect in y-down doc coords; image row 0 lands at the top of the rect.
     body_ += "<image" + clip_attr(gc) + " x=\"" + fmt_trim(dest.x0(), 2) + "\" y=\"" +
              fmt_trim(height_ - dest.y1(), 2) + "\" width=\"" + fmt_trim(dest.width(), 2) +
-             "\" height=\"" + fmt_trim(dest.height(), 2) +
-             "\" preserveAspectRatio=\"none\"" +
+             "\" height=\"" + fmt_trim(dest.height(), 2) + "\" preserveAspectRatio=\"none\"" +
              (interpolation == Interp::nearest ? " image-rendering=\"pixelated\"" : "") +
              " href=\"data:image/png;base64," + encoded + "\"/>\n";
 }

@@ -12,12 +12,12 @@ TEST_CASE("scatter defaults mirror matplotlib", "[scatter]") {
     Axes& ax = fig.add_subplot();
     const std::vector<double> v{1.0, 2.0, 3.0};
     PathCollection& pc = ax.scatter(v, v);
-    CHECK(pc.zorder == 1.0);                    // Collection zorder (oracle-checked)
+    CHECK(pc.zorder == 1.0);                      // Collection zorder (oracle-checked)
     CHECK(pc.sizes == std::vector<double>{36.0}); // lines.markersize^2
     CHECK(pc.linewidth == 1.0);
-    CHECK(pc.facecolor == colors::tab10[0]);    // consumes the property cycle
-    CHECK(pc.edgecolor == pc.facecolor);        // rc scatter.edgecolors = 'face'
-    CHECK(pc.marker->name == "o");              // rc scatter.marker
+    CHECK(pc.facecolor == colors::tab10[0]); // consumes the property cycle
+    CHECK(pc.edgecolor == pc.facecolor);     // rc scatter.edgecolors = 'face'
+    CHECK(pc.marker->name == "o");           // rc scatter.marker
 
     PathCollection& pc2 = ax.scatter(v, v, {.c = "tab:green", .edgecolors = "k"});
     CHECK(pc2.facecolor == to_color("tab:green"));

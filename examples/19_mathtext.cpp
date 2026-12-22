@@ -20,9 +20,9 @@ int main() {
     plt::xlabel("$x$");
     plt::ylabel("$f(x)$");
     plt::legend();
-    plt::annotate("$\\max f = e^{-2}$", {1.0, std::exp(-2.0)},
-                  {.xytext = {{1.35, 0.125}},
-                   .arrowprops = graphlib::ArrowProps{.arrowstyle = "->"}});
+    plt::annotate(
+        "$\\max f = e^{-2}$", {1.0, std::exp(-2.0)},
+        {.xytext = {{1.35, 0.125}}, .arrowprops = graphlib::ArrowProps{.arrowstyle = "->"}});
     plt::text(0.98, 0.04, "$\\sigma = \\sqrt{\\frac{1}{n}\\sum_{i=1}^{n}(x_i-\\mu)^2}$",
               {.fontsize = 14.0});
     plt::savefig("mathtext.svg");

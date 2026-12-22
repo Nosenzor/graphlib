@@ -19,20 +19,26 @@ struct MathBox {
     double depth = 0.0;  // px below the baseline
 };
 
-/// True if the string holds at least one unescaped '$' (mathtext candidate).
+/// True if the line is mathtext: an even, nonzero number of unescaped '$'
+/// (matplotlib.cbook.is_math_text). Otherwise every '$' is literal.
 bool contains_math(std::string_view utf8);
 
-/// One line split into alternating plain/math runs; plain runs have "\$"
-/// unescaped, math runs carry the content between the '$'s. Throws
-/// graphlib::ValueError on an unmatched '$'.
+/// A piece of a line: plain text (with "\$" already unescaped — never parse it
+/// again) or the content between two '$'s.
 struct TextRun {
     std::string text;
     bool math = false;
 };
+/// Split a contains_math() line; ValueError on an unmatched '$'.
 std::vector<TextRun> split_math_runs(std::string_view line);
+/// Any line: split_math_runs() for mathtext, else a single plain run.
+std::vector<TextRun> split_runs(std::string_view line);
+/// Non-math text as drawn: "\$" -> "$" (mpl Text._preprocess_math).
+std::string unescape_dollars(std::string_view text);
 
 /// Typeset the inner content of a "$...$" run at the given em size.
-/// Throws graphlib::ValueError naming any unsupported command.
-MathBox layout_math(std::string_view inner, double em_px);
+/// `bold` is the weight of the surrounding text, which only \mathdefault picks
+/// up. Throws graphlib::ValueError naming any unsupported command.
+MathBox layout_math(std::string_view inner, double em_px, bool bold = false);
 
 } // namespace graphlib::detail

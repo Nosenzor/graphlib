@@ -1,17 +1,22 @@
 #pragma once
 // Mirrors matplotlib.figure.Figure — owns the artist tree, savefig dispatch.
 #include <array>
+#include <filesystem>
 #include <memory>
 #include <optional>
-#include <filesystem>
 #include <string>
 #include <vector>
 
 #include "graphlib/axes.hpp"
 #include "graphlib/color.hpp"
 #include "graphlib/events.hpp"
+#include "graphlib/gridspec.hpp"
 
 namespace graphlib {
+
+namespace backend {
+struct FigureWindow;
+}
 
 /// kwargs of the Figure constructor (mirrors plt.figure's figsize/dpi/facecolor).
 struct FigureOpts {
@@ -22,7 +27,7 @@ struct FigureOpts {
 
 /// kwargs of Figure::savefig.
 struct SaveOpts {
-    std::optional<double> dpi; // raster backends only (v0.2); ignored by SVG
+    std::optional<double> dpi; // PNG only; default: the figure's dpi
     bool transparent = false;  // suppress figure/axes face patches
 };
 
@@ -33,8 +38,7 @@ struct SubplotsOpts {
 };
 
 /// Handle to a drawn colorbar (mirrors matplotlib.colorbar.Colorbar): owns
-/// nothing, exposes the dedicated axes the gradient lives in. Grows tick and
-/// label control post-1.0 without changing the colorbar() return type.
+/// nothing, exposes the dedicated axes the gradient lives in.
 class Colorbar {
 public:
     explicit Colorbar(Axes& cax) : cax_(&cax) {}
@@ -56,6 +60,11 @@ class Figure {
 public:
     Figure() : Figure(FigureOpts{}) {}
     explicit Figure(const FigureOpts& opts);
+    /// References to the axes and artists stay valid; the moved-from figure is
+    /// left without any.
+    Figure(Figure&& other) noexcept;
+    Figure& operator=(Figure&& other) noexcept;
+    ~Figure() = default;
 
     /// Single axes at the default rect (== add_subplot(1, 1, 1)).
     Axes& add_subplot();
@@ -64,8 +73,7 @@ public:
     Axes& add_axes(Bbox position_fraction);
 
     /// Grid of axes, row-major, row 0 on top (mirrors plt.subplots).
-    std::vector<std::vector<Axes*>> subplots(int nrows, int ncols,
-                                             const SubplotsOpts& opts = {});
+    std::vector<std::vector<Axes*>> subplots(int nrows, int ncols, const SubplotsOpts& opts = {});
 
     /// Centered figure title (mirrors Figure.suptitle).
     void suptitle(std::string text);
@@ -75,12 +83,19 @@ public:
     Colorbar& colorbar(const AxesImage& mappable, const ColorbarOpts& opts = {});
     Colorbar& colorbar(const QuadMesh& mappable, const ColorbarOpts& opts = {});
 
-    /// Fit decorations (tick labels, axis labels, titles) inside each axes'
-    /// grid cell — a metrics-based v1 of mpl's tight_layout.
+    /// Adjust the subplot margins and gaps so that tick labels, axis labels,
+    /// titles and the suptitle neither overlap nor leave the figure. `pad` is
+    /// in fractions of the font size.
     void tight_layout(double pad = 1.08);
 
-    /// Current (last) axes; creates one if none exist — mirrors pyplot.gca.
+    /// The axes activated last (by adding them or with sca); creates a subplot
+    /// if there are none. Adding a colorbar does not change it.
     Axes& gca();
+    /// Make `ax` the current axes (mirrors Figure.sca).
+    void sca(Axes& ax);
+    /// Remove every axes, colorbar and the suptitle (mirrors Figure.clear).
+    /// References to them become invalid.
+    void clear();
 
     // ---- events (mirrors canvas.mpl_connect; docs/DESIGN.md §backend) ----
     /// Register a callback for a canonical event name; returns the connection id.
@@ -92,8 +107,8 @@ public:
     /// registered callbacks. Backends call this; tests synthesize events with it.
     void process_event(Event event, Size canvas);
 
-    /// Render to file; the format comes from the extension (.svg in v0.1).
-    /// Unknown extensions throw ValueError naming the milestone that adds them.
+    /// Render to file. The extension picks the format: .svg, .png or .pdf (none:
+    /// ".png" is appended); any other throws ValueError.
     void savefig(const std::filesystem::path& filename, const SaveOpts& opts = {}) const;
 
     void draw(Renderer& renderer) const;
@@ -103,16 +118,27 @@ public:
     Color facecolor;
 
     [[nodiscard]] const std::vector<std::unique_ptr<Axes>>& axes() const { return axes_; }
-    /// True while a savefig(transparent=true) render is in flight — the axes
-    /// patch checks this to skip its background.
+
 private:
-    friend class Axes; // reads transparent_render_ when drawing the axes patch
+    friend class Axes;                   // reads transparent_render_ when drawing the axes patch
+    friend struct backend::FigureWindow; // the window backend, for window_closed_
+    /// True while a savefig(transparent=true) render is in flight.
     [[nodiscard]] bool transparent_render() const { return transparent_render_; }
 
+    void update_subplot_positions(); // re-derive positions from subplotpars_
+    void render(Renderer& renderer, bool transparent) const; // one savefig pass
+    template <class Mappable>
+    Colorbar& add_colorbar(const Mappable& mappable, const ColorbarOpts& opts);
+    /// Steal room from `host` for a vertical colorbar axes on its right.
+    Axes& make_colorbar_axes(Axes& host);
+
+    GridSpecOpts subplotpars_; // rc figure.subplot.*, rewritten by tight_layout
     std::vector<std::unique_ptr<Axes>> axes_;
+    Axes* current_axes_ = nullptr; // owned by axes_
     std::vector<std::unique_ptr<Colorbar>> colorbars_;
-    std::string suptitle_;
+    Text suptitle_; // position is set at draw time
     EventRegistry events_;
+    bool window_closed_ = false;              // by the user: pause() must not reopen it
     mutable bool transparent_render_ = false; // savefig(transparent=true) scope flag
 };
 

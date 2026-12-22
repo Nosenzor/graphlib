@@ -1,0 +1,5 @@
+# The versions behind the oracle fixtures, the generated tables and docs/conformance.
+# pip install -r tools/requirements-oracle.txt
+matplotlib==3.10.8
+numpy==2.5.5
+contourpy==1.4.0

@@ -46,21 +46,22 @@ Docs URLs for the human to browse: `https://matplotlib.org/stable/api/_as_gen/ma
 
 Apply AGENTS.md §API conventions: same names, kwargs → options-struct fields with rcParams
 defaults (cite the rc key in a comment), matplotlib string tokens accepted. Scope-cut kwargs
-explicitly: an mpl-valid token we don't support yet throws `graphlib::ValueError` naming the
-milestone that adds it — never silently ignore.
+explicitly: an mpl-valid token we don't support throws `graphlib::ValueError` saying so and listing
+what is supported — never silently ignore.
 
 ## 3. Record
 
-Add or update the feature row in docs/PARITY.md (target release, status, notes on unsupported
+Add or update the feature row in docs/PARITY.md (status, notes on unsupported
 kwargs). Deviating from mpl behavior ⇒ row in the Deviations table with a one-line why. Porting a
 nontrivial algorithm ⇒ comment at the C++ site naming the mpl source file + function + version.
 
 ## 4. Fixtures for tests (when numeric behavior matters)
 
-Extend `tests/fixtures/generate.py` to dump oracle values as JSON: tick positions for given
+Install `tools/requirements-oracle.txt`, then extend `tests/fixtures/generate.py` to dump oracle values as JSON: tick positions for given
 (limits, axis length), color parses, dash patterns, transform outputs, contour polylines.
-**Commit the JSON** — CI has no Python. Unit tests read fixtures and compare exactly (or with
-stated tolerance).
+The script also writes the same data as C++ tables, `tests/fixtures/fixtures.inc`, which is what the
+unit tests include; they compare exactly (or with a stated tolerance). **Commit both** — the test
+jobs have no Python.
 
 ## Canonical facts already locked — don't re-derive
 
