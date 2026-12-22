@@ -105,7 +105,7 @@ cmake --install build/release --prefix /your/prefix
     {
       "kind": "git",
       "repository": "https://github.com/Nosenzor/graphlib",
-      "baseline": "c7805e78d88ebe6c7cd09393ac7a85451a2d3b2a",
+      "baseline": "036e21862b66916c187a38be4f2bd1aa35946eca",
       "packages": ["graphlib"]
     }
   ]
