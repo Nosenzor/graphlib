@@ -186,8 +186,8 @@ std::vector<double> AutoDateLocator::tick_values(double vmin, double vmax) const
     long num_months =
         (c1.year - c0.year) * 12L + static_cast<long>(c1.month) - static_cast<long>(c0.month);
     const year_month target{year{c1.year}, month{c1.month}};
-    const day last = (target / std::chrono::last).day();
-    const sys_days reached{target / std::min(day{c0.day}, last)};
+    const day month_end = (target / last).day();
+    const sys_days reached{target / std::min(day{c0.day}, month_end)};
     const long long time_of_day = us0 - dates::floor_div(us0, dates::kUsPerDay) * dates::kUsPerDay;
     if (reached.time_since_epoch().count() * dates::kUsPerDay + time_of_day > us1) {
         --num_months;
