@@ -11,7 +11,7 @@
 using namespace graphlib;
 using Catch::Matchers::WithinAbs;
 
-TEST_CASE("colormap lookups match the matplotlib oracle (60 samples)", "[cmap]") {
+TEST_CASE("colormap lookups match the matplotlib oracle (120 samples)", "[cmap]") {
     for (const auto& c : fixtures::colormap_samples) {
         INFO(c.cmap << "(" << c.x << ")");
         const Color got = get_cmap(c.cmap)(c.x);
@@ -41,6 +41,11 @@ TEST_CASE("a norm without extent maps everything to 0", "[cmap]") {
 TEST_CASE("colormap registry", "[cmap]") {
     CHECK(get_cmap("viridis").size() == 256);
     CHECK(get_cmap("tab10").size() == 10);
+    CHECK(get_cmap("tab10_r")(0.0) == get_cmap("tab10")(1.0));
+    CHECK(get_cmap("viridis_r").name() == "viridis_r");
+    CHECK(get_cmap("viridis_r").under == get_cmap("viridis").over);
+    CHECK_THROWS_AS(get_cmap("_r"), ValueError);
+    CHECK_THROWS_AS(get_cmap("viridis_r_r"), ValueError);
     CHECK_THROWS_AS(get_cmap("rainbow_unicorn"), ValueError);
     CHECK(get_cmap("viridis")(std::nan("")) == Color::none()); // bad -> transparent
 }

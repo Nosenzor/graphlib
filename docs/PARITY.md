@@ -43,7 +43,7 @@ method of `Axes` or `Figure`, named as in matplotlib's object API (`plt::xscale`
 | suptitle | `suptitle` | same | done |
 | styles / rcParams | `rcParams`, `style.use` | `rc()`, `style::use` — default/ggplot/dark | done (typed store of the supported keys, KeyError otherwise; grows on demand) |
 | ScalarFormatter offset | offset/sci text at axis end | same algorithm | done (oracle-exact) |
-| colormaps + norm | `cm`, `Normalize`, `LogNorm` | 11 maps, oracle-exact LUTs | done |
+| colormaps + norm | `cm`, `Normalize`, `LogNorm` | 11 maps and their `_r`, oracle-exact LUTs | done (RdBu_r, gray_r, jet_r within 1/255) |
 | imshow | `imshow` (origin/extent/aspect/interp) | nearest+bilinear | done (log axes included; origin 'upper' inverts y; 'auto' interp -> nearest, D12) |
 | pcolormesh | `pcolormesh` | flat shading, 1D edge arrays | done (sticky edges; works on log axes) |
 | contour / contourf | `contour(f)` | marching squares | done (contourpy-exact lines and bands; MaxNLocator levels) |
@@ -108,6 +108,7 @@ method of `Axes` or `Figure`, named as in matplotlib's object API (`plt::xscale`
 | D26 | A log locator given unusable limits returns no ticks (mpl raises) | one bad axis should not make the whole figure unsavable |
 | D27 | SVG marks `pcolormesh` cells `shape-rendering="crispEdges"` (mpl's SVG shows hairline seams between cells) | same picture as the PNG |
 | D28 | Error bars, `hlines` and `vlines` added to an axis that is already log autoscale to their data (mpl 3.10.8 puts the log10 of these LineCollections into `dataLim`, and the lines can end up off screen) | mpl bug; limits should not depend on the call order |
+| D29 | `Figure::colorbar` raises for an image of another figure (mpl warns and draws the bar in the image's own figure) | the call names the wrong figure; call it on the image's |
 
 Numbers are never reused. D8 (anchor-only text rotation), D9 (square legend frame), D10 (unicode
 superscripts on log axes), D11 (per-cell tight_layout) and D13 (stacked contourf bands) are gone:

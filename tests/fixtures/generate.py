@@ -207,7 +207,8 @@ def colormap_samples():
     import math
     xs = [-0.5, 0.0, 0.1, 0.25, 0.5, 0.75, 0.99, 1.0, 1.5, float("nan")]
     cases = []
-    for name in ["viridis", "plasma", "coolwarm", "gray", "jet", "tab10"]:
+    for name in ["viridis", "plasma", "coolwarm", "gray", "jet", "tab10",
+                 "viridis_r", "coolwarm_r", "RdBu_r", "gray_r", "jet_r", "tab10_r"]:
         cmap = matplotlib.colormaps[name]
         for x in xs:
             r, g, b, a = cmap(np.float64(x))

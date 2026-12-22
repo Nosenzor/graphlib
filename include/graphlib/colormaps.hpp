@@ -30,7 +30,8 @@ private:
 };
 
 /// Registry lookup: viridis, plasma, inferno, magma, cividis, coolwarm, RdBu,
-/// gray, jet, tab10, tab20. Throws graphlib::ValueError for unknown names.
+/// gray, jet, tab10, tab20, each also reversed as "<name>_r". Throws
+/// graphlib::ValueError for unknown names.
 const Colormap& get_cmap(std::string_view name);
 
 /// Linear data->[0,1] normalization (no clipping, like mpl's default). An empty
