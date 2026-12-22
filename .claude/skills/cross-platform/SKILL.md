@@ -9,7 +9,7 @@ description: Keep graphlib green on macOS (arm64), Linux (x64, arm64), and Windo
 
 | runner | arch | role |
 |--------|------|------|
-| macos-14 | arm64 | primary + ASan/UBSan job |
+| macos-15 | arm64 | primary + ASan/UBSan job |
 | ubuntu-24.04 | x64 | full tests; also ASan/LSan, clang-format check, docs site, benchmark gate, xvfb window smoke |
 | ubuntu-24.04-arm | arm64 | full tests (free runner, **public repos only**) |
 | windows-2025 | x64 | MSVC full tests |
