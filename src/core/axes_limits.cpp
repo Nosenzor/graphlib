@@ -163,12 +163,14 @@ void Axes::autoscale_axis(Axis::Kind kind) {
     set_view(kind, lo, hi);
     for (Axes* ax : shared_axes(kind)) {
         (is_x ? ax->placeholder_view_x_ : ax->placeholder_view_y_) = data.empty();
+        ax->view_from_plot_x_ = is_x || ax->view_from_plot_x_;
     }
 }
 
 // Port of apply_aspect's adjustable='datalim' branch, which twinned axes use:
 // the box stays, and the limits of the axis that is not shared grow or shrink.
 void Axes::apply_datalim_aspect(Size canvas) {
+    settle_view(); // the figure is being drawn or laid out
     if (!adjust_datalim_ || !aspect_) {
         return;
     }
@@ -203,12 +205,19 @@ void Axes::apply_datalim_aspect(Size canvas) {
 
 // ---- view limits ----
 
+void Axes::settle_view() {
+    for (Axes* ax : shared_axes(Axis::Kind::x)) {
+        ax->view_from_plot_x_ = false;
+    }
+}
+
 void Axes::set_view(Axis::Kind kind, double v0, double v1) {
     for (Axes* ax : shared_axes(kind)) {
         if (kind == Axis::Kind::x) {
             ax->vx0_ = v0;
             ax->vx1_ = v1;
             ax->placeholder_view_x_ = false;
+            ax->view_from_plot_x_ = false;
         } else {
             ax->vy0_ = v0;
             ax->vy1_ = v1;
@@ -224,6 +233,7 @@ void Axes::set_lim(Axis::Kind kind, double v0, double v1, std::optional<bool> au
     }
     const bool is_x = kind == Axis::Kind::x;
     const std::string name = is_x ? "xlim" : "ylim";
+    settle_view();
     if ((is_x ? xscale_ : yscale_) == Scale::log && (v0 <= 0.0 || v1 <= 0.0)) {
         detail::warn("Attempt to set non-positive " + name +
                      " on a log-scaled axis will be ignored.");
@@ -270,6 +280,8 @@ void Axes::set_scale(Axis::Kind kind, Scale scale) {
     const std::vector<Axes*> group = shared_axes(kind);
     Axes& last = group.size() == 2 ? *group.front() : *group.back();
     Axis& axis = is_x ? last.xaxis_ : last.yaxis_;
+    constexpr double inf = std::numeric_limits<double>::infinity();
+    const auto old_default = axis.major_locator().nonsingular(-inf, inf);
     if (scale == Scale::log) {
         axis.set_major_locator(std::make_unique<LogLocator>());
         axis.set_major_formatter(std::make_unique<LogFormatter>());
@@ -281,8 +293,11 @@ void Axes::set_scale(Axis::Kind kind, Scale scale) {
     }
     axis.ticker_->default_locator = true;
     axis.ticker_->default_formatter = true;
-    if (scale != old) {
+    // Port of Axis._set_axes_scale: autoscale if the default limits differ, as they
+    // also do when this replaces a date locator.
+    if (scale != old || axis.major_locator().nonsingular(-inf, inf) != old_default) {
         autoscale_view(is_x, !is_x);
+        settle_view();
         for (Axes* ax : shared_axes(kind)) {
             (is_x ? ax->placeholder_view_x_ : ax->placeholder_view_y_) = false;
         }
@@ -308,9 +323,24 @@ Path Axes::scale_path(Path path, bool x_fraction, bool y_fraction) const {
 
 // ---- ticks ----
 
+// Port of Axis._update_axisinfo: ticks and labels chosen by the user stay, and
+// the date ones still count as defaults.
 void Axes::xaxis_date() {
+    Axis::Ticker& ticker = *xaxis_.ticker_;
+    if (ticker.default_formatter) {
+        xaxis_.set_major_formatter(std::make_unique<ConciseDateFormatter>());
+        ticker.default_formatter = true;
+    }
+    if (!ticker.default_locator) {
+        return;
+    }
     xaxis_.set_major_locator(std::make_unique<AutoDateLocator>());
-    xaxis_.set_major_formatter(std::make_unique<ConciseDateFormatter>());
+    ticker.default_locator = true;
+    // mpl autoscales when the limits are first needed, so with this locator even
+    // if the data came first. Limits set in any other way, or used since, stay.
+    if (view_from_plot_x_) {
+        autoscale_view(true, false);
+    }
 }
 
 void Axes::minorticks_on() {
@@ -327,6 +357,7 @@ void Axes::minorticks_on() {
 void Axes::set_ticks(Axis::Kind kind, std::vector<double> locs, std::vector<std::string> labels) {
     const bool is_x = kind == Axis::Kind::x;
     if (!locs.empty()) {
+        settle_view();
         const auto [mn, mx] = std::minmax_element(locs.begin(), locs.end());
         const auto [v0, v1] = is_x ? get_xlim() : get_ylim();
         if (v0 <= v1) {
@@ -369,6 +400,7 @@ void Axes::join_share_x(const std::shared_ptr<ShareGroup>& group) {
         vx1_ = other.vx1_;
         autoscale_x_ = other.autoscale_x_;
         placeholder_view_x_ = other.placeholder_view_x_;
+        view_from_plot_x_ = other.view_from_plot_x_;
     }
     group->members.push_back(this);
 }
@@ -391,6 +423,7 @@ void Axes::join_share_y(const std::shared_ptr<ShareGroup>& group) {
 }
 
 Axes& Axes::make_twin() {
+    settle_view();
     Axes& twin = figure_->add_axes(position);
     twin.subplot_spec_ = subplot_spec_;
     twin.anchor_x_ = anchor_x_;

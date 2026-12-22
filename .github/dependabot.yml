@@ -1,0 +1,23 @@
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    groups:
+      actions:
+        patterns: ["*"]
+    cooldown:
+      default-days: 7 # compromised releases are usually pulled within days
+    commit-message:
+      prefix: ci
+
+  # Security fixes only: these versions define the oracle fixtures (matplotlib) and
+  # match the runner's clang (libclang), so newer ones are a decision, not a chore.
+  - package-ecosystem: pip
+    directory: /tools
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 0
+    commit-message:
+      prefix: build

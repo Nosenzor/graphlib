@@ -69,7 +69,8 @@ tests/{package,subproject,interactive}/   find_package, FetchContent and window 
 benchmarks/             Google Benchmark suite, BASELINES.md, check_thresholds.py (CI gate)
 docs/                   DESIGN.md, PARITY.md, decisions/ (ADRs), gallery/, conformance/mpl/, site/
 cmake/                  font embedding, gallery/conformance page generators, package config
-tools/                  gen_tables.py, mpl_twins.py (conformance), requirements-oracle.txt, vcpkg_local_port.py
+tools/                  gen_tables.py, mpl_twins.py (conformance), check_semver.py, vcpkg_local_port.py,
+                        requirements-{oracle,ci}.txt
 ports/, versions/       the vcpkg port; together they make this repo a vcpkg git registry
 .claude/skills/         repo skills (see §Skills); .agents/skills/ is a byte-identical copy (CI checks)
 ```
@@ -142,7 +143,7 @@ ports/, versions/       the vcpkg port; together they make this repo a vcpkg git
 | 0 — core | C++20 STL only, forever | — |
 | 1 — vendored | tiny, permissive license, committed under `third_party/` | stb_truetype, stb_image_write (+ stb_image, tests only), DejaVu fonts, AGG 2.4 — matplotlib's own rasterizer |
 | 2 — optional | FetchContent, behind a CMake option, OFF by default | GLFW (`GRAPHLIB_INTERACTIVE`) |
-| dev-only | FetchContent | Catch2 v3, Google Benchmark |
+| dev-only | FetchContent, or pip for `tools/` | Catch2 v3, Google Benchmark; the pins in `tools/requirements-*.txt` |
 
 Never: Boost, Qt, a Python runtime. Any new dependency requires an ADR in `docs/decisions/`.
 
@@ -156,6 +157,11 @@ Never: Boost, Qt, a Python runtime. Any new dependency requires an ADR in `docs/
 - **Image tests:** every artist/backend feature gets baselines — see the `image-tests` skill.
   SVG and PDF: raw bytes equal. PNG: RMS ≤ 1.0 (0–255 scale) default tolerance.
 - The ASan+UBSan job stays green; no suppressions without an ADR.
+- **Public API:** CI runs `tools/check_semver.py`, which compares the headers with the last tag. A
+  break fails unless CMakeLists.txt names a new major version; additions need a minor one.
+- **Supply chain (ADR-0003):** Trivy scans the Python pins and looks for secrets, Dependabot updates the
+  GitHub Actions, which are pinned to commits. Neither sees `third_party/` or the FetchContent pins:
+  check those by hand at each release.
 - A PR that changes rendered output must include regenerated baselines and explain why.
 
 ## Examples & docs
@@ -187,7 +193,7 @@ Never: Boost, Qt, a Python runtime. Any new dependency requires an ADR in `docs/
 ## Decisions
 
 ADRs live in `docs/decisions/`. Current: **ADR-0001** language & toolchain, **ADR-0002** rendering
-stack. A new dependency, a public-API breaking change, or a determinism exception ⇒ new ADR.
+stack, **ADR-0003** CI supply-chain checks. A new dependency, a public-API breaking change, or a determinism exception ⇒ new ADR.
 
 ## Status
 

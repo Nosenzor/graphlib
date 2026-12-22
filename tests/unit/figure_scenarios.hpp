@@ -184,6 +184,148 @@ inline const std::map<std::string, Build>& view_limits() {
              ax.xaxis_date();
              ax.plot(V{18628}, V{1}); // 2021-01-01
          })},
+        {"xaxis_date_after_plot", single([](Axes& ax) {
+             ax.plot(V{18628}, V{1});
+             ax.xaxis_date();
+         })},
+        {"xaxis_date_twice", single([](Axes& ax) {
+             ax.plot(V{18628}, V{1});
+             ax.xaxis_date();
+             ax.xaxis_date();
+         })},
+        {"xaxis_date_range", single([](Axes& ax) {
+             ax.plot(V{18628, 18638}, V{1, 2});
+             ax.xaxis_date();
+         })},
+        {"xaxis_date_empty", single([](Axes& ax) { ax.xaxis_date(); })},
+        {"xaxis_date_empty_plot", single([](Axes& ax) {
+             ax.plot(V{}, V{});
+             ax.xaxis_date();
+         })},
+        {"xaxis_date_keeps_xlim", single([](Axes& ax) {
+             ax.plot(V{18628}, V{1});
+             ax.set_xlim(1, 2);
+             ax.xaxis_date();
+         })},
+        {"xaxis_date_keeps_xticks", single([](Axes& ax) {
+             ax.plot(V{18628}, V{1});
+             ax.set_xticks({18000, 20500});
+             ax.xaxis_date();
+         })},
+        {"xaxis_date_log_after_plot", single([](Axes& ax) {
+             ax.plot(V{18628}, V{1});
+             ax.set_xscale("log");
+             ax.xaxis_date();
+         })},
+        {"xaxis_date_log_before_plot", single([](Axes& ax) {
+             ax.set_xscale("log");
+             ax.plot(V{18628}, V{1});
+             ax.xaxis_date();
+         })},
+        {"xaxis_date_scatter", single([](Axes& ax) {
+             ax.scatter(V{18628}, V{1});
+             ax.xaxis_date();
+         })},
+        {"xaxis_date_bar", single([](Axes& ax) {
+             ax.bar(V{18628}, V{3});
+             ax.xaxis_date();
+         })},
+        {"xaxis_date_after_ylim", single([](Axes& ax) {
+             ax.plot(V{18628}, V{1});
+             ax.set_ylim(0, 5);
+             ax.xaxis_date();
+         })},
+        {"xaxis_date_after_yticks", single([](Axes& ax) {
+             ax.plot(V{18628}, V{1});
+             ax.set_yticks({0, 1, 2});
+             ax.xaxis_date();
+         })},
+        {"xaxis_date_after_yscale", single([](Axes& ax) {
+             ax.plot(V{18628}, V{1});
+             ax.set_yscale("log");
+             ax.xaxis_date();
+         })},
+        {"xaxis_date_after_axhline", single([](Axes& ax) {
+             ax.plot(V{18628}, V{1});
+             ax.axhline(1);
+             ax.xaxis_date();
+         })},
+        {"xaxis_date_after_axvline", single([](Axes& ax) {
+             ax.plot(V{18628}, V{1});
+             ax.axvline(20000);
+             ax.xaxis_date();
+         })},
+        {"xaxis_date_after_twinx", single([](Axes& ax) {
+             ax.plot(V{18628}, V{1});
+             ax.twinx();
+             ax.xaxis_date();
+         })},
+        {"xaxis_date_after_twiny", single([](Axes& ax) {
+             ax.plot(V{18628}, V{1});
+             ax.twiny();
+             ax.xaxis_date();
+         })},
+        {"xaxis_date_after_axhspan", single([](Axes& ax) {
+             ax.plot(V{18628}, V{1});
+             ax.axhspan(0, 1);
+             ax.xaxis_date();
+         })},
+        {"xaxis_date_ylim_then_plot", single([](Axes& ax) {
+             ax.plot(V{18628}, V{1});
+             ax.set_ylim(0, 5);
+             ax.plot(V{18628}, V{2});
+             ax.xaxis_date();
+         })},
+        {"xaxis_date_then_linear", single([](Axes& ax) {
+             ax.plot(V{18628}, V{1});
+             ax.xaxis_date();
+             ax.set_xscale("linear");
+         })},
+        {"xaxis_date_then_log_again", single([](Axes& ax) {
+             ax.set_xscale("log");
+             ax.plot(V{18628}, V{1});
+             ax.xaxis_date();
+             ax.set_xscale("log");
+         })},
+        {"xaxis_date_empty_then_linear", single([](Axes& ax) {
+             ax.xaxis_date();
+             ax.set_xscale("linear");
+         })},
+        {"xaxis_date_clear", single([](Axes& ax) {
+             ax.plot(V{18000}, V{1});
+             ax.clear();
+             ax.plot(V{18628}, V{1});
+             ax.xaxis_date();
+         })},
+        {"xaxis_date_sharex_cleared",
+         [](Figure& fig) {
+             auto axs = fig.subplots(2, 1, {.sharex = true});
+             axs[0][0]->plot(V{18628}, V{1});
+             axs[1][0]->plot(V{18638}, V{1});
+             axs[1][0]->clear();
+             axs[0][0]->xaxis_date();
+         }},
+        {"xaxis_date_drawn",
+         [](Figure& fig) {
+             Axes& ax = fig.add_subplot();
+             ax.plot(V{18628}, V{1});
+             fig.tight_layout();
+             ax.xaxis_date();
+         }},
+        {"xaxis_date_sharex",
+         [](Figure& fig) {
+             auto axs = fig.subplots(2, 1, {.sharex = true});
+             axs[0][0]->plot(V{18628}, V{1});
+             axs[1][0]->xaxis_date();
+         }},
+        {"xaxis_date_twinx",
+         [](Figure& fig) {
+             Axes& ax = fig.add_subplot();
+             ax.plot(V{18628}, V{1});
+             Axes& twin = ax.twinx();
+             twin.plot(V{18628}, V{5});
+             twin.xaxis_date();
+         }},
         {"twinx_log",
          [](Figure& fig) {
              Axes& ax = fig.add_subplot();

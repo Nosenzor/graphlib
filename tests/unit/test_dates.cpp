@@ -79,6 +79,35 @@ TEST_CASE("a single date autoscales to about four years", "[dates]") {
     CHECK_THAT(x1, WithinAbs(19803.0, 1e-9));
 }
 
+TEST_CASE("xaxis_date keeps a panned view", "[dates]") {
+    Figure fig;
+    Axes& ax = fig.add_subplot();
+    ax.plot(std::vector<double>{19000.0}, std::vector<double>{1.0});
+    ax.pan(50.0, 0.0, {640.0, 480.0});
+    const auto view = ax.get_xlim();
+    ax.xaxis_date();
+    CHECK(ax.get_xlim() == view);
+}
+
+TEST_CASE("xaxis_date keeps ticks and labels chosen by the user", "[dates]") {
+    Figure fig;
+    auto axs = fig.subplots(1, 2);
+    Axes& ticks = *axs[0][0];
+    ticks.plot(std::vector<double>{19000.0}, std::vector<double>{1.0});
+    ticks.set_xticks({18500.0, 19500.0}, {"start", "end"});
+    ticks.xaxis_date();
+    const auto kept = ticks.xaxis().compute_ticks(ticks);
+    CHECK(kept.locs == std::vector<double>{18500.0, 19500.0});
+    CHECK(kept.labels == std::vector<std::string>{"start", "end"});
+
+    // Without labels of their own, chosen ticks are labeled as dates.
+    Axes& dated = *axs[0][1];
+    dated.plot(std::vector<double>{18628.0, 18993.0}, std::vector<double>{1.0, 2.0});
+    dated.set_xticks({18628.0, 18993.0}); // 2021-01-01, 2022-01-01
+    dated.xaxis_date();
+    CHECK(dated.xaxis().compute_ticks(dated).labels == std::vector<std::string>{"2021", "2022"});
+}
+
 TEST_CASE("datenums outside years 1..9999 are rejected", "[dates]") {
     const AutoDateLocator locator;
     CHECK_THROWS_AS(locator.tick_values(1.7e9, 1.7e9 + 3e5), ValueError); // unix seconds

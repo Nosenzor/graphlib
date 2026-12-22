@@ -1,0 +1,13 @@
+# Locally: trivy fs --config .github/trivy.yaml .
+# Trivy knows no C++ packages here: third_party/ and the FetchContent pins are not
+# covered (docs/decisions/ADR-0003-ci-supply-chain.md).
+exit-code: 1
+severity: [MEDIUM, HIGH, CRITICAL]
+scan:
+  scanners: [vuln, secret]
+  file-patterns:
+    - "pip:tools/requirements-.*\\.txt"
+secret:
+  config: .github/trivy-secret.yaml
+vulnerability:
+  ignore-unfixed: true

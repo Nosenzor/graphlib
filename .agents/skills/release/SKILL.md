@@ -11,6 +11,8 @@ description: Cut a graphlib release (vX.Y.Z, semver) — from scope verification
       fixes only ⇒ patch.
 - [ ] CI green on **all** tier-1 targets, including the sanitizer job.
 - [ ] `grep -rn "TODO" src include` — empty.
+- [ ] No known vulnerability in what Trivy and Dependabot do not see: stb and AGG at the commits in
+      third_party/README.md, and the FetchContent pins (GLFW, Catch2, Google Benchmark).
 - [ ] docs/PARITY.md statuses updated for everything shipped (planned → done).
 - [ ] Examples: build and run on at least macOS + Linux; regenerate `docs/gallery/`; eyeball
       every image.
@@ -22,6 +24,7 @@ description: Cut a graphlib release (vX.Y.Z, semver) — from scope verification
 
 - [ ] Bump `project(VERSION …)` in CMakeLists.txt; confirm generated `graphlib/version.hpp`
       matches.
+- [ ] The CI job "Public API vs last release (semver)" agrees with the number on the bump commit.
 - [ ] CHANGELOG.md: move Unreleased → `[X.Y.Z] — YYYY-MM-DD` (the day of the tag); group feat/fix/perf; add a 3-line
       human Highlights paragraph.
 - [ ] README.md §Status, AGENTS.md §Status and the pinned `GIT_TAG`s (README.md,
@@ -49,4 +52,6 @@ GitHub release notes template:
   git-tree to `versions/`, then set the `baseline` SHA in README.md and docs/site/quickstart.html
   to that second commit.
 - Move anything deferred into the ROADMAP icebox explicitly (no silent drops).
+- Empty `ACCEPTED` in `tools/check_semver.py` (not before the tag is pushed: until then CI compares
+  with the previous release).
 - Fresh `## [Unreleased]` section back into CHANGELOG.md.

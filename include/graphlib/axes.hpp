@@ -272,7 +272,8 @@ public:
     void minorticks_on();
 
     /// Treat x values as datenums (mirrors ax.xaxis_date: AutoDateLocator +
-    /// ConciseDateFormatter; datenums via graphlib::dates::date2num).
+    /// ConciseDateFormatter; datenums via graphlib::dates::date2num). Works before
+    /// or after plotting; a locator or formatter you have set stays.
     void xaxis_date();
 
     // ---- interactive navigation (drag-pan / scroll-zoom; log-correct) ----
@@ -416,6 +417,8 @@ private:
     void move_twins(const std::function<std::pair<Point, Point>(const Axes&)>& new_view);
     void apply_datalim_aspect(Size canvas); // before layout; no-op without a twin and an aspect
     void set_view(Axis::Kind kind, double v0, double v1);
+    /// The x limits are in use from here on: called where mpl reads viewLim.
+    void settle_view();
     void set_view_if_valid(Point lo, Point hi);
     void set_lim(Axis::Kind kind, double v0, double v1, std::optional<bool> autoscale);
     void set_scale(Axis::Kind kind, Scale scale);
@@ -462,6 +465,9 @@ private:
     // scale change still replaces it (mpl autoscales lazily).
     bool placeholder_view_x_ = false;
     bool placeholder_view_y_ = false;
+    // The x view is the autoscaling of a plot call, still pending in mpl
+    // (_stale_viewlims): xaxis_date() then redoes it with its own locator.
+    bool view_from_plot_x_ = false;
     bool grid_on_ = false; // seeded from rc axes.grid in the ctor
     bool axis_off_ = false;
     std::optional<double> aspect_;     // nullopt == 'auto'
