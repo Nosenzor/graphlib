@@ -11,6 +11,8 @@ description: Cut a graphlib release (vX.Y.Z, semver) — from scope verification
       fixes only ⇒ patch.
 - [ ] CI green on **all** tier-1 targets, including the sanitizer job.
 - [ ] `grep -rn "TODO" src include` — empty.
+- [ ] No known vulnerability in what Trivy and Dependabot do not see: stb and AGG at the commits in
+      third_party/README.md, and the FetchContent pins (GLFW, Catch2, Google Benchmark).
 - [ ] docs/PARITY.md statuses updated for everything shipped (planned → done).
 - [ ] Examples: build and run on at least macOS + Linux; regenerate `docs/gallery/`; eyeball
       every image.
@@ -22,6 +24,8 @@ description: Cut a graphlib release (vX.Y.Z, semver) — from scope verification
 
 - [ ] Bump `project(VERSION …)` in CMakeLists.txt; confirm generated `graphlib/version.hpp`
       matches.
+- [ ] `python tools/check_semver.py` (needs `tools/requirements-ci.txt`) agrees with the number; empty
+      its `ACCEPTED` table.
 - [ ] CHANGELOG.md: move Unreleased → `[X.Y.Z] — YYYY-MM-DD` (the day of the tag); group feat/fix/perf; add a 3-line
       human Highlights paragraph.
 - [ ] README.md §Status, AGENTS.md §Status and the pinned `GIT_TAG`s (README.md,

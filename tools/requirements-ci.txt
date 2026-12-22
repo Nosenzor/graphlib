@@ -1,0 +1,2 @@
+# tools/check_semver.py. The major version is the one of the clang++ it runs with.
+libclang==18.1.1
