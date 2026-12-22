@@ -45,6 +45,7 @@ void Axes::clear() {
     xlabel_ = Text{};
     ylabel_ = Text{};
     init_from_rc();
+    settle_view();
     if (shared_axes(Axis::Kind::x).size() == 1) {
         xaxis_.ticker_->categories = std::make_shared<std::vector<std::string>>();
         set_scale(Axis::Kind::x, Scale::linear);
@@ -668,6 +669,7 @@ Line2D& Axes::axhline(double y, double xmin, double xmax, const LineOpts& opts) 
                           reference_line_opts(opts));
     line->x_axes_fraction = true;
     Line2D& ref = add_line(std::move(line));
+    settle_view();
     if (y < std::min(vy0_, vy1_) || y > std::max(vy0_, vy1_)) {
         autoscale_view(false, true);
     }
@@ -679,6 +681,7 @@ Line2D& Axes::axvline(double x, double ymin, double ymax, const LineOpts& opts) 
                           reference_line_opts(opts));
     line->y_axes_fraction = true;
     Line2D& ref = add_line(std::move(line));
+    settle_view();
     if (x < std::min(vx0_, vx1_) || x > std::max(vx0_, vx1_)) {
         autoscale_view(true, false);
     }

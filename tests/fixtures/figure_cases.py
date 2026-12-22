@@ -51,6 +51,21 @@ def sharex_date(fig):
     axs[1].xaxis_date()
 
 
+def sharex_date_cleared(fig):
+    axs = fig.subplots(2, 1, sharex=True)
+    axs[0].plot([18628], [1])
+    axs[1].plot([18638], [1])
+    axs[1].clear()
+    axs[0].xaxis_date()
+
+
+def drawn_date(fig):
+    ax = fig.add_subplot()
+    ax.plot([18628], [1])
+    fig.tight_layout()
+    ax.xaxis_date()
+
+
 def twinx_date(fig):
     ax = fig.add_subplot()
     ax.plot([18628], [1])
@@ -204,6 +219,24 @@ VIEW_LIMITS = {
                                        c("xaxis_date")),
     "xaxis_date_scatter": _seq(c("scatter", [18628], [1]), c("xaxis_date")),
     "xaxis_date_bar": _seq(c("bar", [18628], [3]), c("xaxis_date")),
+    "xaxis_date_after_ylim": _seq(c("plot", [18628], [1]), c("set_ylim", 0, 5), c("xaxis_date")),
+    "xaxis_date_after_yticks": _seq(c("plot", [18628], [1]), c("set_yticks", [0, 1, 2]), c("xaxis_date")),
+    "xaxis_date_after_yscale": _seq(c("plot", [18628], [1]), c("set_yscale", "log"), c("xaxis_date")),
+    "xaxis_date_after_axhline": _seq(c("plot", [18628], [1]), c("axhline", 1), c("xaxis_date")),
+    "xaxis_date_after_axvline": _seq(c("plot", [18628], [1]), c("axvline", 20000), c("xaxis_date")),
+    "xaxis_date_after_twinx": _seq(c("plot", [18628], [1]), c("twinx"), c("xaxis_date")),
+    "xaxis_date_after_twiny": _seq(c("plot", [18628], [1]), c("twiny"), c("xaxis_date")),
+    "xaxis_date_after_axhspan": _seq(c("plot", [18628], [1]), c("axhspan", 0, 1), c("xaxis_date")),
+    "xaxis_date_ylim_then_plot": _seq(c("plot", [18628], [1]), c("set_ylim", 0, 5),
+                                      c("plot", [18628], [2]), c("xaxis_date")),
+    "xaxis_date_then_linear": _seq(c("plot", [18628], [1]), c("xaxis_date"), c("set_xscale", "linear")),
+    "xaxis_date_then_log_again": _seq(c("set_xscale", "log"), c("plot", [18628], [1]),
+                                      c("xaxis_date"), c("set_xscale", "log")),
+    "xaxis_date_empty_then_linear": _seq(c("xaxis_date"), c("set_xscale", "linear")),
+    "xaxis_date_clear": _seq(c("plot", [18000], [1]), c("clear"), c("plot", [18628], [1]),
+                             c("xaxis_date")),
+    "xaxis_date_sharex_cleared": sharex_date_cleared,
+    "xaxis_date_drawn": drawn_date,
     "xaxis_date_sharex": sharex_date,
     "xaxis_date_twinx": twinx_date,
     "twinx_log": twinx_log,
