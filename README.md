@@ -1,5 +1,7 @@
 # graphlib
 
+[![CI](https://github.com/Nosenzor/graphlib/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/Nosenzor/graphlib/actions/workflows/ci.yml)
+
 **A modern C++20 plotting library that mimics [matplotlib](https://matplotlib.org/stable/) —
 same names, same defaults, same look.**
 
