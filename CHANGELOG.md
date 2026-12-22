@@ -21,8 +21,8 @@ is the same as in 1.1.0.
 
 ### Security
 - Saving a PNG of more than about 475 million pixels raises `ValueError`; images inside SVG and PDF
-  files have a similar limit. Above about 1 billion pixels (a 10 x 10 inch figure at 3300 dpi), `savefig` wrote out
-  of bounds in stb_image_write (CVE-2026-102805).
+  files have a similar limit. Above about 1 billion pixels (a 10 x 10 inch figure at 3300 dpi),
+  `savefig` wrote out of bounds in stb_image_write (CVE-2026-102805).
 
 ## [1.1.0] — 2026-12-22
 

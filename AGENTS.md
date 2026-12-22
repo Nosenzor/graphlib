@@ -234,8 +234,9 @@ stack, **ADR-0003** CI supply-chain checks. A new dependency, a public-API break
 - **v1.1.0 — tagged 2026-12-22, CI green on all targets**: audit against mpl 3.10.8; text layout,
   titles, legend, colorbar and tight_layout are ports of mpl's code; limits, log/date/shared axes,
   contours, mathtext, pixel snapping and the window backend fixed; more of pyplot. 222 tests.
-- **v1.1.1 — tagged 2026-12-22**: `xaxis_date()` limits match mpl in any call order, oversized PNGs are refused; no API change.
-  CI also checks dependencies, secrets and the public API (ADR-0003). 225 tests.
+- **v1.1.1 — tagged 2026-12-22**: `xaxis_date()` limits match mpl in any call order;
+  oversized PNGs are refused (stb CVE); no API change. CI also checks dependencies, secrets and the
+  public API (ADR-0003). 225 tests.
 - **Next**: CHANGELOG.md §Unreleased lists what is on main; the ROADMAP.md icebox holds the
   candidates; docs/decisions/VCPKG-SUBMISSION-PLAN.md covers the curated-registry submission.
   New features require a PARITY.md row first; breaking changes require a major version.
