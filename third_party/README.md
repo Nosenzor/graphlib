@@ -5,7 +5,7 @@ Never modify in place; patches must be documented here. Licenses ship next to th
 | Component | Source | Pinned | License |
 |-----------|--------|--------|---------|
 | `agg/` | matplotlib's patched AGG 2.4 (`extern/agg24-svn`), the engine matplotlib itself renders with | matplotlib@`bde111fb4ee0023852b48d48f14436647400663d` | `agg/copying` (AGG 2.4 permissive) |
-| `stb/` | stb_truetype.h, stb_image_write.h, stb_image.h from github.com/nothings/stb | `31c1ad37456438565541f4919958214b6e762fb4` | public domain / MIT (header footers) |
+| `stb/` | stb_truetype.h 1.28, stb_image_write.h 1.19, stb_image.h 2.34 from github.com/nothings/stb | `21866938dc8288aec83f31bb02e655a0d3847cd7` | public domain / MIT (header footers) |
 | `fonts/` | DejaVu Sans, Bold and Oblique from the local matplotlib 3.10.8 `mpl-data/fonts/ttf` (matplotlib's default family) | DejaVu 2.37 (as shipped by mpl 3.10.8) | `fonts/LICENSE` (Bitstream Vera + public-domain changes) |
 
 Notes:
