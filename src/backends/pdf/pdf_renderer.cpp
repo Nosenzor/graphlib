@@ -21,6 +21,7 @@ extern "C" unsigned char* stbi_zlib_compress(unsigned char* data, int data_len, 
                                              int quality);
 
 #include "../../core/fmt.hpp"
+#include "backends/stb_limits.hpp"
 #include "core/path_converters.hpp"
 #include "graphlib/errors.hpp"
 #include "text/font_manager.hpp"
@@ -46,6 +47,9 @@ std::string num(double v, int decimals = 2) {
 }
 
 std::string flate(const unsigned char* data, size_t len) {
+    if (static_cast<double>(len) > detail::kMaxDeflateInput) {
+        throw ValueError("savefig: the figure is too large for a PDF");
+    }
     int out_len = 0;
     unsigned char* z =
         stbi_zlib_compress(const_cast<unsigned char*>(data), static_cast<int>(len), &out_len, 8);

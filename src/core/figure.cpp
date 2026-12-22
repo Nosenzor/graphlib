@@ -7,6 +7,7 @@
 #include <tuple>
 #include <utility>
 
+#include "backends/stb_limits.hpp"
 #include "core/annotate.hpp"
 #include "core/warn.hpp"
 #include "graphlib/backend/agg.hpp"
@@ -477,6 +478,7 @@ void Figure::savefig(const std::filesystem::path& filename, const SaveOpts& opts
         if (!(render_dpi > 0) || !std::isfinite(render_dpi)) {
             throw ValueError("savefig: dpi must be positive");
         }
+        detail::check_png_size(figsize[0] * render_dpi, figsize[1] * render_dpi);
         // Truncated like mpl's canvas; the epsilon keeps 6.4 in x 100 dpi whole.
         const int w = static_cast<int>(figsize[0] * render_dpi + 1e-9);
         const int h = static_cast<int>(figsize[1] * render_dpi + 1e-9);

@@ -8,6 +8,7 @@
 #include <stb_image_write.h>
 
 #include "../../core/fmt.hpp"
+#include "backends/stb_limits.hpp"
 #include "core/path_converters.hpp"
 #include "graphlib/errors.hpp"
 
@@ -272,6 +273,7 @@ void SvgRenderer::draw_image(const GraphicsContext& gc, const Bbox& dest, const 
         !std::isfinite(dest.height())) {
         return;
     }
+    detail::check_png_size(image.width, image.height);
     std::string png_bytes;
     const int ok = stbi_write_png_to_func(
         [](void* ctx, void* data, int size) {

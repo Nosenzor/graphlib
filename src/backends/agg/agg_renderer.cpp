@@ -1,5 +1,6 @@
 #include "graphlib/backend/agg.hpp"
 
+#include "backends/stb_limits.hpp"
 #include "core/path_converters.hpp"
 #include "graphlib/rc.hpp"
 
@@ -532,6 +533,7 @@ std::string phys_chunk(double dpi) {
 
 void AggRenderer::write_png(const std::filesystem::path& filename) const {
     const Impl& I = *impl_;
+    detail::check_png_size(I.width, I.height);
     std::string png;
     const int ok = stbi_write_png_to_func(
         [](void* ctx, void* data, int size) {

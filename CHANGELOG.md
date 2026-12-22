@@ -6,11 +6,23 @@ changes are noted here.
 
 ## [Unreleased]
 
+## [1.1.1] — 2026-12-22
+
+A small fix for date axes: `xaxis_date()` gives matplotlib's limits wherever it stands among the other
+calls. Only figures that use it can change, mostly those that plotted a single date first: their
+range becomes narrower. It also closes a memory-safety bug when saving extremely large images. The API
+is the same as in 1.1.0.
+
 ### Fixed
 - `xaxis_date()` gives matplotlib's limits whether it is called before or after the data is plotted. A
   single date plotted first kept limits made for plain numbers.
 - `xaxis_date()` keeps a locator, ticks or labels that were set before it, instead of replacing them.
 - `set_xscale` after `xaxis_date()` computes the limits again, even when the scale stays the same.
+
+### Security
+- Saving a PNG of more than about 357 million pixels raises `ValueError`; images inside SVG and PDF
+  files have a similar limit. Above about 1 billion pixels (a 10 x 10 inch figure at 3300 dpi),
+  `savefig` wrote out of bounds in stb_image_write (CVE-2026-102805).
 
 ## [1.1.0] — 2026-12-22
 
