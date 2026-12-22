@@ -1,7 +1,0 @@
-{
-  "tool_name": "Bash",
-  "tool_input_preview": "{\"command\":\"SP=/private/tmp/claude-501/-Users-romainnosenzo-CLionProjects-graphlib/5e8010c0-5c2e-4442-8540-7ff12b6d2ed7/scratchpad; cd $SP/reg_test && cmake --build build 2>&1 | tail -2 && ./build/smo...",
-  "error": "Exit code 127\n1 error generated.\nninja: build stopped: subcommand failed.\n(eval):1: no such file or directory: ./build/smoke",
-  "timestamp": "2026-07-29T18:45:29.003Z",
-  "retry_count": 1
-}
