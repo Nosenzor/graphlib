@@ -8,6 +8,7 @@
 
 #include <catch2/catch_test_macros.hpp>
 
+#include "graphlib/backend/svg.hpp"
 #include "graphlib/errors.hpp"
 #include "graphlib/figure.hpp"
 #include "stb_image.h"
@@ -47,6 +48,22 @@ void plot(Figure& fig) {
     fig.add_subplot().plot(v, v, {.color = "red"});
 }
 } // namespace
+
+TEST_CASE("images too large for the PNG encoder are refused", "[savefig]") {
+    OutputDir dir("huge");
+    Figure fig({.figsize = {{10.0, 10.0}}});
+    plot(fig);
+    // 2400 dpi overflowed to a negative size, 3300 dpi to a small one (a buffer overflow).
+    for (const double dpi : {2400.0, 3300.0, 1e300}) {
+        CHECK_THROWS_AS(fig.savefig(dir / "a.png", {.dpi = dpi}), ValueError);
+    }
+    CHECK_FALSE(fs::exists(dir / "a.png"));
+
+    SvgRenderer svg(100, 100);
+    CHECK_THROWS_AS(svg.draw_image({}, Bbox::from_extents(0, 0, 9, 9), {33000, 33000, {}},
+                                   Interp::nearest, std::nullopt),
+                    ValueError);
+}
 
 TEST_CASE("savefig writes SVG at 72 dpi", "[savefig]") {
     OutputDir dir("svg");
