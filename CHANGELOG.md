@@ -6,8 +6,36 @@ changes are noted here.
 
 ## [Unreleased]
 
-Rendering fixes from an audit against matplotlib 3.10.8. Most figures change slightly: every golden
-baseline, the gallery and the conformance figures were regenerated. No API was removed.
+## [1.1.0] — 2026-12-22
+
+Figures now look like matplotlib's in the details: an audit against matplotlib 3.10.8 fixed where
+titles, labels, ticks and legends sit, what the axis limits are, and how lines meet the pixels.
+pyplot covers more of matplotlib's functions, and interactive windows close and pause reliably.
+**Most figures change slightly**: if you compare images, expect to regenerate your references. No
+API was removed.
+
+### Changed
+Calls that do something else than in 1.0.1, now what matplotlib does unless noted:
+- `set_xticks`/`set_yticks` widen the axis limits to show every tick; call `set_xlim`/`set_ylim`
+  afterwards to keep a narrower view.
+- `alpha` replaces the alpha of a color such as `"#ff000080"` for bars, histograms, fills and spans,
+  as it already did for lines; it used to multiply it.
+- Adding a colorbar no longer changes the current axes: `gca()` and the `plt::` functions keep acting
+  on the plot. The returned `Colorbar` gives access to its axes (`cb.ax()`).
+- PNG width and height are truncated to whole pixels, not rounded: a figure whose size times dpi is
+  not a whole number can be one pixel smaller.
+- These raise `ValueError` instead of drawing something: `vmin` > `vmax` (it used to reverse the
+  colormap; use `"viridis_r"`), contour levels that do not increase, `contourf` with fewer than 2
+  levels, non-finite `pcolormesh` edges or `contour` coordinates, `hist` data with infinities or only
+  NaN, `hist` edges that do not increase, NaN or infinite axis limits, and `Figure::colorbar` for an
+  image of another figure (PARITY D29).
+- A non-positive limit on a log axis is ignored with a warning.
+- Ticker classes used directly: `AutoMinorLocator::tick_values` includes the major positions, and
+  `LogFormatter` returns mathtext instead of Unicode superscripts.
+- A custom `Renderer` that overrides `draw_text` must handle `VAlign::center_baseline`, which y tick
+  labels now use.
+- Key events: Shift+a is `A`, the space bar is a space, and Shift, Control and Alt alone are `shift`,
+  `control` and `alt`.
 
 ### Fixed
 - **Titles, labels and ticks** sit where matplotlib puts them. Titles were too far from the axes, and
@@ -21,7 +49,8 @@ baseline, the gallery and the conformance figures were regenerated. No API was r
 - Error bars, `hlines` and `vlines` end at their value (butt caps). `pie` hides the frame and the
   ticks, but keeps the axis labels. A colorbar has the alpha of its image and never a grid.
 - `tick_right` and `tick_top` no longer move the axis label; `Axis::set_label_position` does.
-- Autoscaling: margins and extreme ranges on log axes, sticky edges, shared and twin axes, empty, NaN and infinite data.
+- Autoscaling: margins and extreme ranges on log axes, sticky edges, shared and twin
+  axes, empty, NaN and infinite data.
 - Shared axes also share their locators, formatters and `bar` categories; tick labels stay with their
   location when the ticks change; the aspect of twinned axes changes the limits, not the box.
 - `contour`/`contourf` trace the same lines and bands as contourpy, including saddles; semi-transparent
@@ -29,7 +58,8 @@ baseline, the gallery and the conformance figures were regenerated. No API was r
 - Colors: `CN` follows rc `axes.prop_cycle`; bars, fills and `scatter` have their own cycle;
   `is_color_like` rejects grays outside 0..1; `alpha` on `"none"` stays invisible.
 - `log` axes: tick label selection and mathtext labels, bars and fills down to the axis edge.
-- Dates: sub-day rounding, single-date limits, rejection of years outside 1..9999.
+- Dates: sub-day rounding, limits of a single date (when `xaxis_date` comes before the plot),
+  rejection of years outside 1..9999.
 - Mathtext: roots scale instead of stretching, large operators and limits have matplotlib's size,
   `\mathrm`, `\mathbf` and `\mathit` parse their argument as math, a lone `$` is plain text, a script
   needs no nucleus (`m$^2$`), and a missing argument raises `ValueError`.
@@ -45,8 +75,10 @@ baseline, the gallery and the conformance figures were regenerated. No API was r
   of crashing later.
 - `savefig` reports write errors, appends `.png` when there is no extension, and restores the figure
   after a failed transparent save. Invalid figure sizes, grids and dpi raise `ValueError`.
-- `annotate` checks its options at the call, and `alpha` outside 0..1 is refused everywhere;
+- `annotate` checks its options at the call, and every plotting call refuses an `alpha` outside 0..1;
   the `alpha` of its box replaces that of the colors.
+- `errorbar` with `.fmt = "none"` draws the bars without the data line (it drew nothing);
+  `ErrorbarResult::line` is then null.
 - `hist` ignores NaN; negative error bars, bad pie sizes and similar input raise `ValueError`.
 - A `Figure` can be moved. Closing one closes its window first (use after free), also from an event
   handler; exceptions from handlers no longer unwind through GLFW.
@@ -54,6 +86,8 @@ baseline, the gallery and the conformance figures were regenerated. No API was r
   stays closed; resizing updates `figsize`; twinned axes pan and zoom together; `q` emits
   `close_event`.
 - SVG and PDF bytes no longer depend on fused multiply-add (`-ffp-contract=off`).
+- CMake: the `docs` target exists only when graphlib is the top-level project, so it no longer clashes
+  with a parent project's.
 
 ### Added
 - pyplot: `subplots`, `subplot`, `sca`, `clf`, `cla`, `twinx`, `twiny`, `colorbar`, `suptitle`,
@@ -61,7 +95,10 @@ baseline, the gallery and the conformance figures were regenerated. No API was r
 - `Figure::sca`, `Figure::clear`, `Axes::clear`; `gca()` returns the axes activated last.
 - `TextOpts::rotation_mode`, `VAlign::center_baseline`, `GraphicsContext::snap`,
   `AggRenderer::set_canvas_size`, `Annotation::patch_defaults`,
-  `Axis::set_label_position`.
+  `Axis::set_label_position`, `Axis::tick_left`, `Axis::tick_bottom`, `plt::style`.
+- Reversed colormaps: every map also exists as `"<name>_r"`.
+- rcParams keys `axes.axisbelow`, `figure.titlesize`, `image.cmap`, `lines.color`, `xtick.minor.pad`
+  and `ytick.minor.pad`.
 - Tests: 222 cases (was 103), among them whole figures compared with matplotlib: limits, the
   position of every text, contour segments, every rc key under every style, mathtext boxes.
 - `tools/requirements-oracle.txt` pins the versions the fixtures come from.

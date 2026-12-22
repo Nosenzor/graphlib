@@ -225,6 +225,9 @@ stack. A new dependency, a public-API breaking change, or a determinism exceptio
 - **v1.0.1 — tagged 2026-07-29**: packaging only (`GRAPHLIB_USE_SYSTEM_STB`, registry-grade
   vcpkg port with a 3-OS CI job); no API or rendering change. The vcpkg git registry
   (`versions/`) landed on main right after the tag.
+- **v1.1.0 — tagged 2026-12-22, CI green on all targets**: audit against mpl 3.10.8; text layout,
+  titles, legend, colorbar and tight_layout are ports of mpl's code; limits, log/date/shared axes,
+  contours, mathtext, pixel snapping and the window backend fixed; more of pyplot. 222 tests.
 - **Next**: CHANGELOG.md §Unreleased lists what is on main; the ROADMAP.md icebox holds the
   candidates; docs/decisions/VCPKG-SUBMISSION-PLAN.md covers the curated-registry submission.
   New features require a PARITY.md row first; breaking changes require a major version.

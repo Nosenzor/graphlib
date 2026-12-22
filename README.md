@@ -46,7 +46,7 @@ matplotlib itself.
 | ![paper figure](docs/gallery/paper_figure.svg) | ![mathtext](docs/gallery/mathtext.svg) |
 | ![heatmap](docs/gallery/heatmap_colorbar.svg) | ![annotations](docs/gallery/annotations.svg) |
 
-## Status: v1.0.1 "Parity Core"
+## Status: v1.1.0
 
 The API is frozen and versioned per [semver](https://semver.org/): breaking changes need a new
 major version.
@@ -85,7 +85,7 @@ Or consume from your own CMake project — three ways, all ending in
 # 1. FetchContent
 include(FetchContent)
 FetchContent_Declare(graphlib
-    GIT_REPOSITORY https://github.com/Nosenzor/graphlib.git GIT_TAG v1.0.1)
+    GIT_REPOSITORY https://github.com/Nosenzor/graphlib.git GIT_TAG v1.1.0)
 FetchContent_MakeAvailable(graphlib)
 ```
 

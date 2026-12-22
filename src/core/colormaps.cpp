@@ -1,7 +1,9 @@
 #include "graphlib/colormaps.hpp"
 
 #include <cmath>
+#include <deque>
 #include <initializer_list>
+#include <string>
 #include <vector>
 
 #include "graphlib/errors.hpp"
@@ -51,10 +53,24 @@ Color Colormap::operator()(double x) const {
 }
 
 const Colormap& get_cmap(std::string_view name) {
+    // Colormap::reversed(): the same tables read backwards. A deque, because the
+    // colormaps refer to the elements.
+    static const std::deque<CmapDef> reversed = [] {
+        static std::deque<std::string> names;
+        std::deque<CmapDef> out;
+        for (const auto& def : kColormaps) {
+            names.push_back(std::string(def.name) + "_r");
+            out.push_back({names.back(), {def.lut.rbegin(), def.lut.rend()}, def.qualitative});
+        }
+        return out;
+    }();
     static const std::vector<Colormap> registry = [] {
         std::vector<Colormap> out;
-        out.reserve(std::size(kColormaps));
+        out.reserve(2 * std::size(kColormaps));
         for (const auto& def : kColormaps) {
+            out.emplace_back(def.name, def.lut, def.qualitative);
+        }
+        for (const auto& def : reversed) {
             out.emplace_back(def.name, def.lut, def.qualitative);
         }
         return out;
