@@ -1,6 +1,6 @@
 {
   "name": "graphlib",
-  "version": "1.1.0",
+  "version": "1.1.1",
   "description": [
     "A modern C++20 plotting library that mimics matplotlib",
     "Same names, object model and rendering semantics as matplotlib: plt::plot(x, y, \"r--o\") does what you expect. Outputs deterministic SVG and PDF (selectable text) plus PNG at any dpi through matplotlib's own AGG rasterizer, with mathtext, date axes and an optional GLFW window backend."
