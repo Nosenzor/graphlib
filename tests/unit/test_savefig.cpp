@@ -54,7 +54,8 @@ TEST_CASE("images too large for the PNG encoder are refused", "[savefig]") {
     Figure fig({.figsize = {{10.0, 10.0}}});
     plot(fig);
     // 2400 dpi overflowed to a negative size, 3300 dpi to a small one (a buffer overflow).
-    for (const double dpi : {2400.0, 3300.0, 1e300}) {
+    // From 1.43e9 bytes the encoder's output could overflow, too.
+    for (const double dpi : {1891.0, 2400.0, 3300.0, 1e300}) {
         CHECK_THROWS_AS(fig.savefig(dir / "a.png", {.dpi = dpi}), ValueError);
     }
     CHECK_FALSE(fs::exists(dir / "a.png"));

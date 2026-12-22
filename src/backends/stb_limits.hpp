@@ -8,13 +8,14 @@
 
 namespace graphlib::detail {
 
-/// Deflate's fixed codes take up to 9 bits per byte: the output stays below 2^31, too.
-inline constexpr double kMaxDeflateInput = 1.9e9;
+/// The output buffer cannot grow beyond 3 * 2^29 - 1 bytes, and deflate's fixed codes take up
+/// to 9 bits per byte: 8/9 of that, rounded down.
+inline constexpr double kMaxDeflateInput = 1.43e9;
 
-/// Throws unless a PNG of this many RGBA pixels can be encoded (about 21,700 x 21,700).
+/// Throws unless a PNG of this many RGBA pixels can be encoded (about 18,900 x 18,900).
 inline void check_png_size(double width, double height) {
     if (!((width * 4.0 + 1.0) * height <= kMaxDeflateInput)) {
-        throw ValueError("the image is too large for a PNG: it must be smaller than about 475 "
+        throw ValueError("the image is too large for a PNG: it must be smaller than about 357 "
                          "million pixels");
     }
 }
