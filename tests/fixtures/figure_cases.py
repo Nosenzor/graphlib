@@ -45,6 +45,20 @@ def c(name, *args, **kwargs):
     return name, args, kwargs
 
 
+def sharex_date(fig):
+    axs = fig.subplots(2, 1, sharex=True)
+    axs[0].plot([18628], [1])
+    axs[1].xaxis_date()
+
+
+def twinx_date(fig):
+    ax = fig.add_subplot()
+    ax.plot([18628], [1])
+    twin = ax.twinx()
+    twin.plot([18628], [5])
+    twin.xaxis_date()
+
+
 def twinx_log(fig):
     ax = fig.add_subplot()
     ax.set_xscale("log")
@@ -176,6 +190,22 @@ VIEW_LIMITS = {
     "xticks_then_plot": _seq(c("set_xticks", [0, 5]), c("plot", [0, 1], [0, 1])),
     "categorical_bars": _seq(c("bar", ["a", "b", "c"], [1, 2, 3]), c("bar", ["b", "d"], [5, 6])),
     "date_single": _seq(c("plot", np.array(["2021-01-01"], dtype="M8[D]"), [1])),
+    "xaxis_date_after_plot": _seq(c("plot", [18628], [1]), c("xaxis_date")),
+    "xaxis_date_twice": _seq(c("plot", [18628], [1]), c("xaxis_date"), c("xaxis_date")),
+    "xaxis_date_range": _seq(c("plot", [18628, 18638], [1, 2]), c("xaxis_date")),
+    "xaxis_date_empty": _seq(c("xaxis_date")),
+    "xaxis_date_empty_plot": _seq(c("plot", [], []), c("xaxis_date")),
+    "xaxis_date_keeps_xlim": _seq(c("plot", [18628], [1]), c("set_xlim", 1, 2), c("xaxis_date")),
+    "xaxis_date_keeps_xticks": _seq(c("plot", [18628], [1]), c("set_xticks", [18000, 20500]),
+                                    c("xaxis_date")),
+    "xaxis_date_log_after_plot": _seq(c("plot", [18628], [1]), c("set_xscale", "log"),
+                                      c("xaxis_date")),
+    "xaxis_date_log_before_plot": _seq(c("set_xscale", "log"), c("plot", [18628], [1]),
+                                       c("xaxis_date")),
+    "xaxis_date_scatter": _seq(c("scatter", [18628], [1]), c("xaxis_date")),
+    "xaxis_date_bar": _seq(c("bar", [18628], [3]), c("xaxis_date")),
+    "xaxis_date_sharex": sharex_date,
+    "xaxis_date_twinx": twinx_date,
     "twinx_log": twinx_log,
     "twinx_linear": twinx_linear,
     "twiny": twiny_plot,

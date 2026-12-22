@@ -904,6 +904,251 @@
    ]
   },
   {
+   "name": "xaxis_date_after_plot",
+   "axes": [
+    {
+     "xlim": [
+      17825.0,
+      19431.0
+     ],
+     "ylim": [
+      0.945,
+      1.0550000000000002
+     ],
+     "xlog": false,
+     "ylog": false
+    }
+   ]
+  },
+  {
+   "name": "xaxis_date_twice",
+   "axes": [
+    {
+     "xlim": [
+      17825.0,
+      19431.0
+     ],
+     "ylim": [
+      0.945,
+      1.0550000000000002
+     ],
+     "xlog": false,
+     "ylog": false
+    }
+   ]
+  },
+  {
+   "name": "xaxis_date_range",
+   "axes": [
+    {
+     "xlim": [
+      18627.5,
+      18638.5
+     ],
+     "ylim": [
+      0.95,
+      2.05
+     ],
+     "xlog": false,
+     "ylog": false
+    }
+   ]
+  },
+  {
+   "name": "xaxis_date_empty",
+   "axes": [
+    {
+     "xlim": [
+      0.0,
+      1.0
+     ],
+     "ylim": [
+      0.0,
+      1.0
+     ],
+     "xlog": false,
+     "ylog": false
+    }
+   ]
+  },
+  {
+   "name": "xaxis_date_empty_plot",
+   "axes": [
+    {
+     "xlim": [
+      -0.05,
+      1.05
+     ],
+     "ylim": [
+      -0.05500000000000001,
+      0.05500000000000001
+     ],
+     "xlog": false,
+     "ylog": false
+    }
+   ]
+  },
+  {
+   "name": "xaxis_date_keeps_xlim",
+   "axes": [
+    {
+     "xlim": [
+      1.0,
+      2.0
+     ],
+     "ylim": [
+      0.945,
+      1.0550000000000002
+     ],
+     "xlog": false,
+     "ylog": false
+    }
+   ]
+  },
+  {
+   "name": "xaxis_date_keeps_xticks",
+   "axes": [
+    {
+     "xlim": [
+      17603.46,
+      20500.0
+     ],
+     "ylim": [
+      0.945,
+      1.0550000000000002
+     ],
+     "xlog": false,
+     "ylog": false
+    }
+   ]
+  },
+  {
+   "name": "xaxis_date_log_after_plot",
+   "axes": [
+    {
+     "xlim": [
+      8912.509381337459,
+      112201.84543019629
+     ],
+     "ylim": [
+      0.945,
+      1.0550000000000002
+     ],
+     "xlog": true,
+     "ylog": false
+    }
+   ]
+  },
+  {
+   "name": "xaxis_date_log_before_plot",
+   "axes": [
+    {
+     "xlim": [
+      17827.962202505885,
+      19434.048606592893
+     ],
+     "ylim": [
+      0.945,
+      1.0550000000000002
+     ],
+     "xlog": true,
+     "ylog": false
+    }
+   ]
+  },
+  {
+   "name": "xaxis_date_scatter",
+   "axes": [
+    {
+     "xlim": [
+      17825.0,
+      19431.0
+     ],
+     "ylim": [
+      0.945,
+      1.0550000000000002
+     ],
+     "xlog": false,
+     "ylog": false
+    }
+   ]
+  },
+  {
+   "name": "xaxis_date_bar",
+   "axes": [
+    {
+     "xlim": [
+      18627.559999999998,
+      18628.44
+     ],
+     "ylim": [
+      0.0,
+      3.15
+     ],
+     "xlog": false,
+     "ylog": false
+    }
+   ]
+  },
+  {
+   "name": "xaxis_date_sharex",
+   "axes": [
+    {
+     "xlim": [
+      17825.0,
+      19431.0
+     ],
+     "ylim": [
+      0.945,
+      1.0550000000000002
+     ],
+     "xlog": false,
+     "ylog": false
+    },
+    {
+     "xlim": [
+      17825.0,
+      19431.0
+     ],
+     "ylim": [
+      0.0,
+      1.0
+     ],
+     "xlog": false,
+     "ylog": false
+    }
+   ]
+  },
+  {
+   "name": "xaxis_date_twinx",
+   "axes": [
+    {
+     "xlim": [
+      17825.0,
+      19431.0
+     ],
+     "ylim": [
+      0.945,
+      1.0550000000000002
+     ],
+     "xlog": false,
+     "ylog": false
+    },
+    {
+     "xlim": [
+      17825.0,
+      19431.0
+     ],
+     "ylim": [
+      4.725,
+      5.275
+     ],
+     "xlog": false,
+     "ylog": false
+    }
+   ]
+  },
+  {
    "name": "twinx_log",
    "axes": [
     {

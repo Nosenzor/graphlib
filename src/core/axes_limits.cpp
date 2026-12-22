@@ -163,6 +163,7 @@ void Axes::autoscale_axis(Axis::Kind kind) {
     set_view(kind, lo, hi);
     for (Axes* ax : shared_axes(kind)) {
         (is_x ? ax->placeholder_view_x_ : ax->placeholder_view_y_) = data.empty();
+        ax->view_from_plot_x_ = is_x || ax->view_from_plot_x_;
     }
 }
 
@@ -209,6 +210,7 @@ void Axes::set_view(Axis::Kind kind, double v0, double v1) {
             ax->vx0_ = v0;
             ax->vx1_ = v1;
             ax->placeholder_view_x_ = false;
+            ax->view_from_plot_x_ = false;
         } else {
             ax->vy0_ = v0;
             ax->vy1_ = v1;
@@ -285,6 +287,7 @@ void Axes::set_scale(Axis::Kind kind, Scale scale) {
         autoscale_view(is_x, !is_x);
         for (Axes* ax : shared_axes(kind)) {
             (is_x ? ax->placeholder_view_x_ : ax->placeholder_view_y_) = false;
+            ax->view_from_plot_x_ = ax->view_from_plot_x_ && !is_x;
         }
     }
 }
@@ -308,9 +311,24 @@ Path Axes::scale_path(Path path, bool x_fraction, bool y_fraction) const {
 
 // ---- ticks ----
 
+// Port of Axis._update_axisinfo: ticks and labels chosen by the user stay, and
+// the date ones still count as defaults.
 void Axes::xaxis_date() {
+    Axis::Ticker& ticker = *xaxis_.ticker_;
+    if (ticker.default_formatter) {
+        xaxis_.set_major_formatter(std::make_unique<ConciseDateFormatter>());
+        ticker.default_formatter = true;
+    }
+    if (!ticker.default_locator) {
+        return;
+    }
     xaxis_.set_major_locator(std::make_unique<AutoDateLocator>());
-    xaxis_.set_major_formatter(std::make_unique<ConciseDateFormatter>());
+    ticker.default_locator = true;
+    // mpl autoscales when the limits are first needed, so with this locator even
+    // if the data came first. Limits set in any other way stay.
+    if (view_from_plot_x_) {
+        autoscale_view(true, false);
+    }
 }
 
 void Axes::minorticks_on() {
@@ -369,6 +387,7 @@ void Axes::join_share_x(const std::shared_ptr<ShareGroup>& group) {
         vx1_ = other.vx1_;
         autoscale_x_ = other.autoscale_x_;
         placeholder_view_x_ = other.placeholder_view_x_;
+        view_from_plot_x_ = other.view_from_plot_x_;
     }
     group->members.push_back(this);
 }

@@ -6,6 +6,11 @@ changes are noted here.
 
 ## [Unreleased]
 
+### Fixed
+- `xaxis_date()` gives matplotlib's limits whether it is called before or after the data is plotted. A
+  single date plotted first kept limits made for plain numbers.
+- `xaxis_date()` keeps a locator, ticks or labels that were set before it, instead of replacing them.
+
 ## [1.1.0] — 2026-12-22
 
 Figures now look like matplotlib's in the details: an audit against matplotlib 3.10.8 fixed where

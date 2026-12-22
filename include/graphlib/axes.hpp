@@ -272,7 +272,8 @@ public:
     void minorticks_on();
 
     /// Treat x values as datenums (mirrors ax.xaxis_date: AutoDateLocator +
-    /// ConciseDateFormatter; datenums via graphlib::dates::date2num).
+    /// ConciseDateFormatter; datenums via graphlib::dates::date2num). Works before
+    /// or after plotting; a locator or formatter you have set stays.
     void xaxis_date();
 
     // ---- interactive navigation (drag-pan / scroll-zoom; log-correct) ----
@@ -462,6 +463,8 @@ private:
     // scale change still replaces it (mpl autoscales lazily).
     bool placeholder_view_x_ = false;
     bool placeholder_view_y_ = false;
+    // The x view is the autoscaling of a plot call: xaxis_date() then redoes it.
+    bool view_from_plot_x_ = false;
     bool grid_on_ = false; // seeded from rc axes.grid in the ctor
     bool axis_off_ = false;
     std::optional<double> aspect_;     // nullopt == 'auto'
