@@ -24,8 +24,7 @@ description: Cut a graphlib release (vX.Y.Z, semver) — from scope verification
 
 - [ ] Bump `project(VERSION …)` in CMakeLists.txt; confirm generated `graphlib/version.hpp`
       matches.
-- [ ] `python tools/check_semver.py` (needs `tools/requirements-ci.txt`) agrees with the number; empty
-      its `ACCEPTED` table.
+- [ ] The CI job "Public API vs last release (semver)" agrees with the number on the bump commit.
 - [ ] CHANGELOG.md: move Unreleased → `[X.Y.Z] — YYYY-MM-DD` (the day of the tag); group feat/fix/perf; add a 3-line
       human Highlights paragraph.
 - [ ] README.md §Status, AGENTS.md §Status and the pinned `GIT_TAG`s (README.md,
@@ -53,4 +52,6 @@ GitHub release notes template:
   git-tree to `versions/`, then set the `baseline` SHA in README.md and docs/site/quickstart.html
   to that second commit.
 - Move anything deferred into the ROADMAP icebox explicitly (no silent drops).
+- Empty `ACCEPTED` in `tools/check_semver.py` (not before the tag is pushed: until then CI compares
+  with the previous release).
 - Fresh `## [Unreleased]` section back into CHANGELOG.md.

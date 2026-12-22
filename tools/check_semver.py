@@ -10,7 +10,8 @@ current headers. Fails when
   - the version was bumped since the tag, but by less than the changes need.
 
 This is about source code: the library is static, so the ABI may change. Not
-seen: changes of behavior or default values, and types that stop being copyable.
+seen: changes of behavior or default values, types that stop being copyable, and
+new overloads that make a call ambiguous.
 
 Usage: tools/check_semver.py [--base TAG]   (pip install -r tools/requirements-ci.txt; needs clang++)
 """
@@ -27,13 +28,20 @@ import tarfile
 import tempfile
 from dataclasses import dataclass, field
 
-from clang.cindex import AccessSpecifier, AvailabilityKind, CursorKind, Index, TranslationUnit
+from clang.cindex import (
+    AccessSpecifier,
+    AvailabilityKind,
+    CursorKind,
+    Index,
+    TokenKind,
+    TranslationUnit,
+)
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 CLANG = os.environ.get("CLANGXX", "clang++")
 
-# Reported breaks that were reviewed and are none for users: {line as printed: why}.
-# Empty it at each release.
+# Reported changes that were reviewed and are none for users: {line as printed: why}.
+# Empty it once the next release is tagged, not before: until then they are still changes.
 ACCEPTED: dict[str, str] = {}
 
 RECORDS = {CursorKind.CLASS_DECL, CursorKind.STRUCT_DECL}
@@ -45,6 +53,7 @@ TEMPLATES = {
     CursorKind.TYPE_ALIAS_TEMPLATE_DECL,
     CursorKind.CONCEPT_DECL,
 }
+ACCESS = {AccessSpecifier.PROTECTED: 1, AccessSpecifier.PRIVATE: 2}  # else public: 0
 
 
 @dataclass(frozen=True)
@@ -56,8 +65,10 @@ class Function:
     static: bool = False
     virtual: bool = False
     pure: bool = False
-    protected: bool = False
+    final: bool = False
+    access: int = 0
     explicit: bool = False
+    constexpr: bool = False
 
     def accepts_calls_of(self, old: "Function") -> bool:
         if old.virtual and (not self.virtual or self.params != old.params):
@@ -68,8 +79,9 @@ class Function:
             and self.result == old.result
             and (self.const or not old.const)
             and self.static == old.static
-            and self.protected <= old.protected
+            and self.access <= old.access
             and self.explicit <= old.explicit
+            and self.constexpr >= old.constexpr
         )
 
     def __str__(self) -> str:
@@ -93,19 +105,44 @@ class Api:
     others: dict[str, str] = field(default_factory=dict)
 
 
+def is_final(cursor) -> bool:
+    return any(c.kind == CursorKind.CXX_FINAL_ATTR for c in cursor.get_children())
+
+
+def is_constexpr(cursor) -> bool:
+    for t in cursor.get_tokens():
+        if t.spelling in ("(", "=", "{"):
+            break
+        if t.spelling in ("constexpr", "consteval"):
+            return True
+    return False
+
+
+def parameter_type(param) -> str:
+    """Without a top-level const, which callers do not see."""
+    canonical = param.type.get_canonical()
+    if not canonical.is_const_qualified():
+        return canonical.spelling
+    if canonical.spelling.endswith("*const"):
+        return canonical.spelling.removesuffix("const").rstrip()
+    return canonical.spelling.removeprefix("const ")
+
+
 def function_of(cursor) -> Function:
     params = list(cursor.get_arguments())
     defaults = [any(t.spelling == "=" for t in p.get_tokens()) for p in params]
     return Function(
-        params=tuple(p.type.get_canonical().spelling for p in params),
+        params=tuple(map(parameter_type, params)),
         required=len(params) - sum(defaults),
         result=cursor.result_type.get_canonical().spelling,
         const=cursor.is_const_method(),
         static=cursor.is_static_method(),
         virtual=cursor.is_virtual_method(),
         pure=cursor.is_pure_virtual_method(),
-        protected=cursor.access_specifier == AccessSpecifier.PROTECTED,
+        final=is_final(cursor),
+        access=ACCESS.get(cursor.access_specifier, 0),
         explicit=cursor.kind == CursorKind.CONSTRUCTOR and cursor.is_explicit_method(),
+        constexpr=is_constexpr(cursor),
     )
 
 
@@ -113,7 +150,14 @@ def visit(cursor, scope: str, api: Api, headers: pathlib.Path) -> None:
     for c in cursor.get_children():
         if c.location.file is None or not pathlib.Path(c.location.file.name).is_relative_to(headers):
             continue
-        if c.access_specifier == AccessSpecifier.PRIVATE:
+        if c.kind == CursorKind.FRIEND_DECL:  # operators are API, befriended functions are not
+            for f in c.get_children():
+                if f.kind == CursorKind.FUNCTION_DECL and f.spelling.startswith("operator"):
+                    api.functions.setdefault(scope + f.spelling, set()).add(function_of(f))
+            continue
+        if c.access_specifier == AccessSpecifier.PRIVATE and not (
+            c.kind == CursorKind.CXX_METHOD and c.is_virtual_method()
+        ):
             continue
         if c.semantic_parent != c.lexical_parent:
             continue  # the definition of a member that its class already declared
@@ -136,11 +180,12 @@ def visit(cursor, scope: str, api: Api, headers: pathlib.Path) -> None:
         elif kind in (CursorKind.TYPE_ALIAS_DECL, CursorKind.TYPEDEF_DECL):
             api.others[name] = c.underlying_typedef_type.get_canonical().spelling
         elif kind == CursorKind.VAR_DECL:
-            api.others[name] = c.type.get_canonical().spelling
+            constant = "constexpr " if is_constexpr(c) else ""
+            api.others[name] = constant + c.type.get_canonical().spelling
         elif kind == CursorKind.NAMESPACE_ALIAS:
             api.others[name] = "namespace alias"
         elif kind in TEMPLATES:
-            text = " ".join(t.spelling for t in c.get_tokens())
+            text = " ".join(t.spelling for t in c.get_tokens() if t.kind != TokenKind.COMMENT)
             if kind == CursorKind.FUNCTION_TEMPLATE:
                 text = text.split(" { ")[0].rstrip("; ")  # the body may change
                 api.others[f"template {name}: {text}"] = ""  # overloads stand side by side
@@ -150,7 +195,11 @@ def visit(cursor, scope: str, api: Api, headers: pathlib.Path) -> None:
 
 def visit_record(c, name: str, api: Api, headers: pathlib.Path) -> None:
     record = Record()
+    has_constructor = False
     for m in c.get_children():
+        has_constructor |= m.kind == CursorKind.CONSTRUCTOR or (
+            m.kind == CursorKind.FUNCTION_TEMPLATE and m.spelling.partition("<")[0] == c.spelling
+        )
         if m.kind == CursorKind.CXX_BASE_SPECIFIER:
             if m.access_specifier == AccessSpecifier.PUBLIC:
                 record.bases.append(m.type.get_canonical().spelling)
@@ -167,14 +216,20 @@ def visit_record(c, name: str, api: Api, headers: pathlib.Path) -> None:
             m.kind == CursorKind.CXX_METHOD and m.is_virtual_method()
         ):
             record.aggregate = False
+        elif m.kind == CursorKind.USING_DECLARATION:
+            names = "".join(t.spelling for t in m.get_tokens()).removeprefix("using").split("::")
+            if names[-1] in names[:-1]:  # inherited constructors, public wherever this stands
+                api.others[f"{name}: constructors of {'::'.join(names[:-1])}"] = ""
+            elif m.access_specifier != AccessSpecifier.PRIVATE:
+                api.others[f"{name}: using {'::'.join(names)}"] = ""
+    if not has_constructor:
+        implicit = Function(params=(), required=0, result="void")
+        api.functions[f"{name}::{c.spelling}"] = {implicit}
     api.records[name] = record
     visit(c, f"{name}::", api, headers)
 
 
-def read_api(include: pathlib.Path, flags: list[str]) -> Api:
-    """The API of every header below `include`/graphlib."""
-    headers = include / "graphlib"
-    names = sorted(str(h.relative_to(include)) for h in headers.rglob("*.hpp"))
+def parse(names: list[str], include: pathlib.Path, flags: list[str]) -> TranslationUnit:
     source = "".join(f'#include "{n}"\n' for n in names)
     tu = Index.create().parse(
         "api.cpp",
@@ -186,7 +241,22 @@ def read_api(include: pathlib.Path, flags: list[str]) -> Api:
     errors = [str(d) for d in tu.diagnostics if d.severity >= 3]
     if errors:
         sys.exit("check_semver: the headers do not parse:\n  " + "\n  ".join(errors[:10]))
+    return tu
+
+
+def read_api(include: pathlib.Path, flags: list[str]) -> Api:
+    """The API of every header below `include`/graphlib."""
+    headers = include / "graphlib"
+    names = sorted(str(h.relative_to(include)) for h in headers.rglob("*.hpp"))
+    tu = parse(names, include, flags)
     api = Api()
+    umbrella = "graphlib/graphlib.hpp"
+    if umbrella in names:
+        alone = parse([umbrella], include, flags)  # kept: the includes refer to it
+        for i in alone.get_includes():
+            if pathlib.Path(i.include.name).is_relative_to(headers) and i.depth > 1:
+                header = pathlib.Path(i.include.name).relative_to(include)
+                api.others[f"<{umbrella}> includes {header}"] = ""
     for n in names:
         api.others[f"header <{n}>"] = ""
     for c in tu.cursor.get_children():
@@ -209,6 +279,11 @@ def inherits(api: Api, name: str, f: Function) -> bool:
     return False
 
 
+def all_bases(api: Api, name: str) -> set[str]:
+    direct = api.records[name].bases if name in api.records else []
+    return set(direct).union(*(all_bases(api, base) for base in direct))
+
+
 def compare(old: Api, new: Api) -> tuple[list[str], list[str]]:
     """(breaking changes, additions), one line each."""
     breaks: list[str] = []
@@ -227,8 +302,12 @@ def compare(old: Api, new: Api) -> tuple[list[str], list[str]]:
             was_pure = any(b.pure for b in before if b.params == f.params)
             if f.pure and not was_pure and owner in old.records and not old.records[owner].final:
                 breaks.append(f"{name}{f}: new pure virtual, user classes would become abstract")
-            elif not known and not inherits(old, name, f):
+            elif not known and f.access < 2 and not inherits(old, name, f):
                 added.append(f"{name}{f}")
+            was_open = any(b.virtual and not b.final for b in before if b.params == f.params)
+            if f.final and owner in old.records and not old.records[owner].final:
+                if was_open or inherits(old, name, f):
+                    breaks.append(f"{name}{f}: became final, user classes cannot override it")
 
     for name, record in old.records.items():
         now = new.records.get(name)
@@ -236,7 +315,7 @@ def compare(old: Api, new: Api) -> tuple[list[str], list[str]]:
             breaks.append(f"{name}: removed")
             continue
         for base in record.bases:
-            if base not in now.bases:
+            if base not in all_bases(new, name):
                 breaks.append(f"{name}: no longer derives from {base}")
         if now.final and not record.final:
             breaks.append(f"{name}: became final")
@@ -250,6 +329,8 @@ def compare(old: Api, new: Api) -> tuple[list[str], list[str]]:
             names = [f for f, _ in record.fields if f in types]
             if not now.aggregate:
                 breaks.append(f"{name}: no longer an aggregate, so {{...}} stops working")
+            elif set(now.bases) - set(record.bases):
+                breaks.append(f"{name}: new base, so {{...}} without field names stops working")
             elif [f for f, _ in now.fields][: len(names)] != names:
                 breaks.append(f"{name}: fields reordered or inserted, new ones go last")
         before = dict(record.fields)
@@ -308,28 +389,33 @@ def generate_version_header(tree: pathlib.Path, out: pathlib.Path) -> None:
     (out / "graphlib" / "version.hpp").write_text(text)
 
 
-def compile_old_sources(old: pathlib.Path, include: pathlib.Path) -> list[str]:
-    """Names of the last release's examples that the new headers reject."""
-    sources = [*sorted((old / "examples").glob("*.cpp")), old / "tests" / "package" / "main.cpp"]
+def rejected(sources: list[pathlib.Path], include: pathlib.Path) -> list[str]:
+    """Those of `sources`, each with its errors, that do not compile on their own."""
 
-    def rejected(source: pathlib.Path) -> str | None:
+    def errors(source: pathlib.Path) -> str | None:
         run = subprocess.run(
-            [CLANG, "-std=c++20", "-fsyntax-only", f"-I{include}", str(source)],
+            [CLANG, "-std=c++20", "-fsyntax-only", "-xc++", "-Wno-pragma-once-outside-header"]
+            + [f"-I{include}", str(source)],
             capture_output=True,
             text=True,
         )
-        return f"{source.relative_to(old)}\n{run.stderr[:2000]}" if run.returncode else None
+        return f"{source}\n{run.stderr[:2000]}" if run.returncode else None
 
     with concurrent.futures.ThreadPoolExecutor(os.cpu_count()) as pool:
-        failed = [f for f in pool.map(rejected, sources) if f]
-    print(f"{len(sources) - len(failed)} of {len(sources)} sources of the last release compile")
-    return failed
+        return [f for f in pool.map(errors, sources) if f]
+
+
+def without_accepted(lines: list[str], accepted: dict[str, str]) -> list[str]:
+    for line in lines:
+        if line in accepted:
+            print(f"accepted: {line} ({accepted[line]})")
+    return [line for line in lines if line not in accepted]
 
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     parser.add_argument("--base", help="release to compare with (default: the last v* tag)")
-    base = parser.parse_args().base or git("describe", "--tags", "--abbrev=0", "--match", "v[0-9]*")
+    base = parser.parse_args().base or git("describe", "--tags", "--abbrev=0", "--match", "v[0-9]*", "--exclude", "*-*")
 
     with tempfile.TemporaryDirectory() as tmp:
         old, new = pathlib.Path(tmp).resolve() / "old", pathlib.Path(tmp).resolve() / "new"
@@ -350,12 +436,13 @@ def main() -> int:
         ).stdout.strip()
         flags = ["-resource-dir", resources]
         breaks, added = compare(read_api(old / "include", flags), read_api(new, flags))
-        rejected = compile_old_sources(old, new)
+        breaks, added = without_accepted(breaks, ACCEPTED), without_accepted(added, ACCEPTED)
+        sources = [*sorted((old / "examples").glob("*.cpp")), old / "tests/package/main.cpp"]
+        headers = sorted((new / "graphlib").rglob("*.hpp"))
+        failed = rejected(sources + headers, new)
+        print(f"compiled {len(sources)} sources of {base} and {len(headers)} headers on their own")
+        breaks += [f"does not compile: {f}" for f in failed]
 
-    for line in [b for b in breaks if b in ACCEPTED]:
-        print(f"accepted: {line} ({ACCEPTED[line]})")
-        breaks.remove(line)
-    breaks += [f"no longer compiles: {r}" for r in rejected]
     for title, lines in (("Breaking", breaks), ("Added", added)):
         if lines:
             print(f"\n{title}:\n  " + "\n  ".join(lines))

@@ -7,5 +7,7 @@ scan:
   scanners: [vuln, secret]
   file-patterns:
     - "pip:tools/requirements-.*\\.txt"
+secret:
+  config: .github/trivy-secret.yaml
 vulnerability:
   ignore-unfixed: true

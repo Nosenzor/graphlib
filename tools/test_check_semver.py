@@ -36,17 +36,28 @@ public:
     int area() const override;
 };
 int plot(const double* x);
+constexpr int limit() { return 3; }
+constexpr int kMax = 4;
+class Plain { int hidden_; };
+class Value {
+public:
+    friend bool operator==(const Value&, const Value&) = default;
+    friend class Box;
+};
+struct Error { explicit Error(const char*); };
+class ValueError : public Error { using Error::Error; };
 template <class T> T twice(T v) { return v + v; }
 namespace detail { void helper(int); }
 }
 """
 
 
-def api(source: str, name: str = "a.hpp") -> cs.Api:
+def api(files: str | dict[str, str]) -> cs.Api:
     with tempfile.TemporaryDirectory() as tmp:
         include = pathlib.Path(tmp).resolve()
         (include / "graphlib").mkdir()
-        (include / "graphlib" / name).write_text(source)
+        for name, text in (files if isinstance(files, dict) else {"a.hpp": files}).items():
+            (include / "graphlib" / name).write_text("#pragma once\n" + text)
         return cs.read_api(include, [])
 
 
@@ -84,6 +95,17 @@ class Compare(unittest.TestCase):
             ("class Box : public Shape", "class Box final : public Shape"),
             ("class Box : public Shape", "class Box"),
             ("#define GRAPHLIB_FLAG 1", ""),
+            ("constexpr int limit()", "inline int limit()"),
+            ("constexpr int kMax", "inline const int kMax"),
+            ("class Plain {", "class Plain { public: Plain(int); private:"),
+            ("class Plain {", "class Plain { Plain() = default;"),
+            ("friend bool operator==(const Value&, const Value&) = default;", ""),
+            ("{ using Error::Error; }", "{}"),
+            ("virtual void draw(int x);", "virtual void draw(int x) final;"),
+            ("    Box();", "    Box(); void draw(int x) final;"),
+            ("    int secret_;", "    int secret_; virtual void more() = 0;"),
+            ("    virtual void draw(int x);", "private: virtual void draw(int x); public:"),
+            ("struct Opts {", "struct Extra {}; struct Opts : Extra {"),
             ("template <class T> T twice(T v)", "template <class T, class U> T twice(T v)"),
         ]:
             with self.subTest(old=old, new=new):
@@ -114,6 +136,12 @@ class Compare(unittest.TestCase):
             ("int plot(const double* x);", "[[nodiscard]] int plot(double const* values);"),
             ("double width = 1.0;", "double width = 3.0;"),
             ("Box();", "Box(); void draw(int x) override;"),  # overrides are no new API
+            ("void move(double dx,", "void move(const double dx,"),
+            ("int plot(const double* x);", "int plot(const double* const x);"),
+            ("template <class T> T twice", "template <class T> /* twice */ T twice"),
+            ("class Plain {", "class Plain { public: Plain(); private:"),
+            ("    friend class Box;", ""),
+            ("    int secret_;", "    int secret_; virtual void hook();"),
             ("    int area() const override;", ""),
         ]:
             with self.subTest(new=new):
@@ -122,8 +150,35 @@ class Compare(unittest.TestCase):
     def test_a_new_default_parameter_keeps_old_calls(self):
         self.assertEqual(self.changes(("double dy = 0.0", "double dy = 0.0, int n = 1"))[0], [])
 
+    def test_a_base_may_move_up(self):
+        breaks, _ = self.changes(
+            ("class Box : public Shape", "class Middle : public Shape {};\nclass Box : public Middle")
+        )
+        self.assertEqual(breaks, [])
+
+    def test_the_umbrella_keeps_its_headers(self):
+        files = {"a.hpp": BASE, "graphlib.hpp": '#include "graphlib/a.hpp"\n'}
+        breaks, _ = cs.compare(api(files), api({**files, "graphlib.hpp": ""}))
+        self.assertEqual(breaks, ["<graphlib/graphlib.hpp> includes graphlib/a.hpp: removed"])
+
+    def test_headers_compile_alone(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            headers = pathlib.Path(tmp) / "graphlib"
+            headers.mkdir()
+            (headers / "good.hpp").write_text("#pragma once\nstruct Good {};\n")
+            (headers / "bad.hpp").write_text("#pragma once\ninline Good make();\n")
+            failed = cs.rejected([headers / "good.hpp", headers / "bad.hpp"], pathlib.Path(tmp))
+        self.assertEqual([f.split("\n")[0].rpartition("/")[2] for f in failed], ["bad.hpp"])
+
     def test_a_removed_header_breaks(self):
-        self.assertIn("header <graphlib/a.hpp>: removed", cs.compare(api(BASE), api(BASE, "b.hpp"))[0])
+        self.assertIn("header <graphlib/a.hpp>: removed", cs.compare(api(BASE), api({"b.hpp": BASE}))[0])
+
+
+class Accepted(unittest.TestCase):
+    def test_both_halves_of_a_change_can_be_accepted(self):
+        lines = ["f(int) -> void: changed", "g: removed"]
+        self.assertEqual(cs.without_accepted(lines, {lines[0]: "why"}), ["g: removed"])
+        self.assertEqual(cs.without_accepted(["f(long) -> void"], {"f(long) -> void": "why"}), [])
 
 
 class Verdict(unittest.TestCase):
