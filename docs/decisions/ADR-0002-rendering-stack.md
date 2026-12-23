@@ -8,6 +8,8 @@ matplotlib's patched AGG (8 TUs from their meson.build) @ matplotlib bde111fb; s
 - Interactive canvas: OpenGL **2.1**, `glDrawPixels` of the AGG framebuffer — a pixel blit does not
   justify a GL function loader. GL 3.3 core stays an option if presenting ever becomes a bottleneck.
 - Fonts: DejaVu Sans, Bold and **Oblique** (mathtext italics); no Mono.
+- stb: moved from 31c1ad3 to 2186693 on 2026-12-22 for the fix of CVE-2026-102805. Glyph outlines
+  and kerning of the embedded fonts are the same in both.
 - PDF: the complete faces are embedded, no subsetting (PARITY D20).
 - FreeType: iceboxed at v0.7 — it would fork the text stack that the golden tests depend on. There is
   no build option for it.

@@ -1,5 +1,6 @@
-// What stb_image_write can encode: it computes sizes in int, and versions before
-// 1.17 write out of bounds when they overflow (CVE-2026-102805).
+// What stb_image_write can encode: it computes sizes in int. When they overflow,
+// versions before 1.17 write out of bounds (CVE-2026-102805), and later ones can
+// still crash on purpose. A system stb may be either.
 #pragma once
 
 #include <string>

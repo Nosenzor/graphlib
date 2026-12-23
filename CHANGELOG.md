@@ -6,6 +6,10 @@ changes are noted here.
 
 ## [Unreleased]
 
+### Changed
+- The bundled stb is updated: stb_truetype 1.28 and stb_image_write 1.19, which includes its own fix for
+  CVE-2026-102805. Figures do not change.
+
 ## [1.1.1] — 2026-12-22
 
 A small fix for date axes: `xaxis_date()` gives matplotlib's limits wherever it stands among the other
